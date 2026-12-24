@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>劣質版戰爭雷霆</title>
+    <title>盜版戰爭雷霆</title>
     <style>
         body, html {
             margin: 0;
@@ -561,7 +561,15 @@
         boomData.catch(e => console.warn('爆炸聲載入失敗', e));
 
         // IS-2 開炮聲（檔名開頭可能是大寫 I 或小寫 l，兩個都試）
-        let is2Buffer = null;
+        let is2Buffer = null, is2Start = 0;
+        // 找出聲音真正開始的時間，播放時跳過開頭空白
+        function soundStart(b) {
+            const d = b.getChannelData(0);
+            let peak = 0;
+            for (let i = 0; i < d.length; i++) peak = Math.max(peak, Math.abs(d[i]));
+            const first = d.findIndex(v => Math.abs(v) > peak * 0.05);
+            return Math.max(0, first / b.sampleRate - 0.01);
+        }
         const is2Base = 'https://raw.githubusercontent.com/liangzhenglai940-dot/Tank-game-3D/main/' + encodeURIComponent('坦克開炮聲') + '/';
         const fetchSound = name => fetch(is2Base + encodeURIComponent(name)).then(r => {
             if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -574,7 +582,7 @@
             if (!audioCtx) {
                 audioCtx = new (window.AudioContext || window.webkitAudioContext)();
                 initEngineSound();
-                is2Data.then(d => audioCtx.decodeAudioData(d, b => { is2Buffer = b; },
+                is2Data.then(d => audioCtx.decodeAudioData(d, b => { is2Start = soundStart(b); is2Buffer = b; },
                     e => console.warn('IS-2 開炮聲解碼失敗', e))).catch(() => {});
                 boomData.then(d => audioCtx.decodeAudioData(d, b => { boomBuffer = b; },
                     e => console.warn('爆炸聲解碼失敗', e))).catch(() => {});
@@ -630,7 +638,7 @@
                 const src = audioCtx.createBufferSource();
                 src.buffer = is2Buffer;
                 src.connect(audioCtx.destination);
-                src.start();
+                src.start(0, is2Start);
                 return;
             }
             if (fireBuffer) {
