@@ -1,0 +1,2323 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>3D Tiger I Tank Mobile Game</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #87CEEB;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        #game-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            cursor: grab;
+        }
+
+        #game-canvas:active {
+            cursor: grabbing;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .joystick-base {
+            position: absolute;
+            bottom: 40px;
+            width: 120px;
+            height: 120px;
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            border-radius: 50%;
+            pointer-events: auto;
+            transform: translate(-50%, -50%);
+        }
+
+        #left-joystick { left: 100px; bottom: -20px; }
+
+        .joystick-knob {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 50px;
+            height: 50px;
+            background: rgba(255, 255, 255, 0.7);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            transition: transform 0.1s ease-out;
+        }
+
+        #fire-btn {
+            position: absolute;
+            right: 40px; 
+            bottom: 40px;
+            width: 120px;
+            height: 120px;
+            background: rgba(220, 53, 69, 0.9);
+            border: 4px solid #ff4d4d;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            pointer-events: auto;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+            transition: transform 0.1s, opacity 0.3s;
+        }
+
+        #fire-btn:active {
+            transform: scale(0.95);
+        }
+
+        .shell-icon {
+            width: 60px;
+            height: 60px;
+            fill: white;
+            filter: drop-shadow(2px 4px 2px rgba(0,0,0,0.3));
+        }
+
+        #scope-btn {
+            position: absolute;
+            right: 60px;
+            bottom: 180px;
+            width: 80px;
+            height: 80px;
+            background: rgba(255, 255, 255, 0.5);
+            border: 3px solid white;
+            border-radius: 15px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            pointer-events: auto;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+            transition: background 0.2s;
+        }
+
+        #obs-btn {
+            position: absolute;
+            right: 160px;
+            bottom: 180px;
+            width: 80px;
+            height: 80px;
+            background: rgba(255, 255, 255, 0.5);
+            border: 3px solid white;
+            border-radius: 15px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            pointer-events: auto;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+            transition: background 0.2s;
+        }
+
+        #realistic-scope {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: none;
+            pointer-events: none;
+            background: radial-gradient(circle, transparent 40%, rgba(0,0,0,0.9) 65%, black 100%);
+        }
+
+        #realistic-obs-scope {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: none;
+            pointer-events: none;
+            background: radial-gradient(circle, transparent 40%, rgba(0,0,0,0.9) 65%, black 100%);
+        }
+
+        .scope-reticle {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 80vh;
+            height: 80vh;
+            transform: translate(-50%, -50%);
+            border: 4px solid rgba(0, 0, 0, 0.8);
+            border-radius: 50%;
+            box-sizing: border-box;
+        }
+
+        .scope-line-h {
+            position: absolute; top: 50%; left: 10%; right: 10%; height: 2px;
+            background: rgba(0,0,0,0.8); margin-top: -1px;
+        }
+        .scope-line-v {
+            position: absolute; left: 50%; top: 10%; bottom: 10%; width: 2px;
+            background: rgba(0,0,0,0.8); margin-left: -1px;
+        }
+
+        .mil-dots-h {
+            position: absolute; top: 50%; left: 15%; right: 15%; height: 10px;
+            margin-top: -5px;
+            background: repeating-linear-gradient(90deg, transparent, transparent 4.8%, black 5%, black 5.2%);
+        }
+        .mil-dots-v {
+            position: absolute; left: 50%; top: 15%; bottom: 15%; width: 10px;
+            margin-left: -5px;
+            background: repeating-linear-gradient(0deg, transparent, transparent 4.8%, black 5%, black 5.2%);
+        }
+
+        .scope-center {
+            position: absolute; top: 50%; left: 50%; width: 6px; height: 6px;
+            background: red; border-radius: 50%; transform: translate(-50%, -50%);
+        }
+
+        .obs-center-telescope {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 70px;
+            height: 40px;
+            transform: translate(-50%, -50%);
+        }
+
+        #crosshair-3p {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 30px;
+            height: 30px;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            opacity: 0.6;
+            z-index: 4;
+        }
+        #crosshair-3p::before { content: ''; position: absolute; top: 50%; left: 0; right: 0; height: 2px; background: white; margin-top: -1px; }
+        #crosshair-3p::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: white; margin-left: -1px; }
+
+        #cd-circle-container {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 50px; 
+            height: 50px;
+            transform: translate(-50%, -50%) rotate(-90deg);
+            pointer-events: none;
+            z-index: 5;
+        }
+        
+        .cd-circle-bg {
+            fill: none;
+            stroke: rgba(0, 0, 0, 0.4);
+            stroke-width: 2.5; 
+        }
+
+        .cd-circle-fill {
+            fill: none;
+            stroke: #00ff00;
+            stroke-width: 2.5; 
+            stroke-dasharray: 125.6; 
+            stroke-dashoffset: 0;
+            transition: stroke 0.3s, stroke-dashoffset 0.1s linear;
+        }
+
+        #main-menu {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at center, rgba(30, 32, 26, 0.4) 0%, rgba(10, 11, 8, 0.95) 90%),
+                        repeating-linear-gradient(rgba(0,0,0,0.15) 0px, rgba(0,0,0,0.15) 1px, transparent 1px, transparent 3px),
+                        radial-gradient(circle, #3a3f35 0%, #171914 100%);
+            box-shadow: inset 0 0 150px rgba(0,0,0,1);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            font-family: 'Georgia', 'Microsoft JhengHei', sans-serif;
+        }
+
+        #main-menu::before {
+            content: "";
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(ellipse at 25% 25%, rgba(200, 140, 80, 0.15), transparent 60%),
+                        radial-gradient(ellipse at 75% 75%, rgba(60, 60, 60, 0.5), transparent 60%);
+            pointer-events: none;
+            mix-blend-mode: screen;
+        }
+
+        #main-menu h1 {
+            color: #c3b091;
+            font-size: 52px;
+            font-weight: 900;
+            margin-bottom: 40px;
+            letter-spacing: 8px;
+            text-shadow: 3px 4px 0px rgba(0, 0, 0, 0.9), 0 0 30px rgba(195,176,145,0.3);
+            border-bottom: 3px solid rgba(195,176,145,0.4);
+            padding-bottom: 15px;
+        }
+
+        .menu-btn {
+            padding: 18px 65px;
+            font-size: 26px;
+            font-weight: bold;
+            background: linear-gradient(135deg, #2d3319 0%, #15180c 100%);
+            color: #e5d8c2;
+            border: 2px solid #9e8a6b;
+            border-radius: 4px;
+            cursor: pointer;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.85), inset 0 0 12px rgba(0,0,0,0.6);
+            transition: all 0.2s ease;
+            letter-spacing: 6px;
+        }
+
+        .menu-btn:hover {
+            background: linear-gradient(135deg, #424a25 0%, #1e2211 100%);
+            color: #ffffff;
+            border-color: #dcd0b4;
+            box-shadow: 0 12px 30px rgba(0,0,0,0.9), 0 0 15px rgba(158,138,107,0.4);
+            transform: translateY(-2px);
+        }
+
+        .menu-btn:active {
+            transform: translateY(1px) scale(0.98);
+        }
+
+        #mini-menu-trigger {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 60px;
+            height: 40px;
+            background: rgba(0, 0, 0, 0.6);
+            border: 2px solid rgba(255, 255, 255, 0.6);
+            border-radius: 5px;
+            color: white;
+            font-size: 16px;
+            font-weight: bold;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            pointer-events: auto;
+            z-index: 50;
+            font-family: 'Microsoft JhengHei', sans-serif;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+        }
+
+        #in-game-menu {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.65);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 90;
+            pointer-events: auto;
+            font-family: 'Microsoft JhengHei', sans-serif;
+        }
+
+        .sub-menu-box {
+            background: #2b302a;
+            border: 3px solid #f5d042;
+            border-radius: 12px;
+            padding: 35px 50px;
+            text-align: center;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.8);
+        }
+
+        .sub-menu-box h2 {
+            color: #ffffff;
+            margin-top: 0;
+            margin-bottom: 25px;
+            letter-spacing: 2px;
+        }
+
+        .sub-btn {
+            display: block;
+            width: 200px;
+            padding: 12px 0;
+            margin: 15px auto;
+            font-size: 18px;
+            font-weight: bold;
+            background: #3a3f36;
+            color: white;
+            border: 2px solid #ffffff;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .sub-btn.primary {
+            background: #4B5320;
+            border-color: #f5d042;
+            color: #f5d042;
+        }
+
+        .sub-btn:hover {
+            background: #50574b;
+        }
+
+        .sub-btn.primary:hover {
+            background: #5c6628;
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+</head>
+<body>
+
+    <audio id="ww2-bg-music" loop>
+        <source src="https://ia800302.us.archive.org/17/items/RideOfTheValkyries/RideOfTheValkyries.mp3" type="audio/mpeg">
+    </audio>
+
+    <div id="main-menu">
+        <h1>裝甲征途3D</h1>
+        <div id="model-info" style="display:none;color:#e5d8c2;font-size:13px;max-width:80%;margin-bottom:12px;text-align:center">IS-2 模型載入中…</div>
+        <div style="color:#bfb49a;font-size:12px;margin-bottom:10px;text-align:center">IS-2 模型："IS2 Soviet WWII Tank" by ShaposhnikovG（Sketchfab）<br>授權 CC BY 4.0（creativecommons.org/licenses/by/4.0）・已調整大小與零件設定</div>
+        <button id="start-game-btn" class="menu-btn">開始戰鬥</button>
+        <button id="tank-btn" class="menu-btn" style="margin-top:16px;font-size:20px">選擇坦克：虎式</button>
+        <div id="tank-list" style="display:none;gap:12px;margin-top:12px;flex-wrap:wrap;justify-content:center">
+            <button class="menu-btn" data-tank="tiger" style="padding:12px 20px;font-size:15px">虎式（德）<br>45 km/h・裝填 8 秒<br>88mm・773 m/s</button>
+            <button class="menu-btn" data-tank="is2" style="padding:12px 20px;font-size:15px">IS-2 1943（蘇）<br>37 km/h・裝填 22 秒<br>122mm・800 m/s</button>
+        </div>
+    </div>
+
+    <div id="mini-menu-trigger">選單</div>
+
+    <div id="in-game-menu">
+        <div class="sub-menu-box">
+            <h2>遊戲暫停</h2>
+            <button id="resume-game-btn" class="sub-btn primary">繼續遊戲</button>
+            <button id="back-to-menu-btn" class="sub-btn">回到主選單</button>
+        </div>
+    </div>
+
+    <div id="game-canvas"></div>
+
+    <div id="ui-layer">
+        <div id="crosshair-3p"></div>
+        
+        <svg id="cd-circle-container" viewBox="0 0 50 50">
+            <circle class="cd-circle-bg" cx="25" cy="25" r="20"></circle>
+            <circle class="cd-circle-fill" id="cd-circle-fill" cx="25" cy="25" r="20"></circle>
+        </svg>
+
+        <div id="realistic-scope">
+            <div class="scope-reticle">
+                <div class="scope-line-h"></div>
+                <div class="scope-line-v"></div>
+                <div class="mil-dots-h"></div>
+                <div class="mil-dots-v"></div>
+                <div class="scope-center"></div>
+            </div>
+        </div>
+
+        <div id="realistic-obs-scope">
+            <div class="scope-reticle">
+                <div class="scope-line-h"></div>
+                <div class="scope-line-v"></div>
+                <div class="mil-dots-h"></div>
+                <div class="mil-dots-v"></div>
+                <div class="obs-center-telescope">
+                    <svg viewBox="0 0 100 60" style="width: 100%; height: 100%; stroke: red; stroke-width: 5; fill: none; opacity: 0.85;">
+                        <circle cx="30" cy="30" r="22" />
+                        <circle cx="70" cy="30" r="22" />
+                        <line x1="30" y1="8" x2="70" y2="8" />
+                        <line x1="30" y1="52" x2="70" y2="52" />
+                    </svg>
+                </div>
+            </div>
+        </div>
+
+        <div id="left-joystick" class="joystick-base">
+            <div id="left-knob" class="joystick-knob"></div>
+        </div>
+        
+        <div id="scope-btn">
+            <svg viewBox="0 0 100 100" style="width: 50px; height: 50px; stroke: black; stroke-width: 6; fill: none;">
+                <circle cx="50" cy="50" r="35" />
+                <line x1="50" y1="0" x2="50" y2="30" />
+                <line x1="50" y1="70" x2="50" y2="100" />
+                <line x1="0" y1="50" x2="30" y2="50" />
+                <line x1="70" y1="50" x2="100" y2="50" />
+                <circle cx="50" cy="50" r="3" style="fill: red; stroke: none;" />
+            </svg>
+        </div>
+
+        <div id="obs-btn">
+            <svg viewBox="0 0 100 100" style="width: 50px; height: 50px; stroke: black; stroke-width: 6; fill: none;">
+                <circle cx="32" cy="50" r="16" />
+                <circle cx="68" cy="50" r="16" />
+                <line x1="32" y1="34" x2="68" y2="34" />
+                <line x1="32" y1="66" x2="68" y2="66" />
+                <line x1="10" y1="50" x2="16" y2="50" />
+                <line x1="84" y1="50" x2="90" y2="50" />
+            </svg>
+        </div>
+
+        <div id="fire-btn">
+            <svg class="shell-icon" viewBox="0 0 100 100">
+                <path d="M50 5 C 65 25, 75 45, 75 60 L 75 85 L 25 85 L 25 60 C 25 45, 35 25, 50 5 Z" />
+                <rect x="20" y="87" width="60" height="8" rx="2" />
+            </svg>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 遊戲狀態開關
+        // ==========================================
+        let isGamePaused = true;
+
+        // 音樂 DOM 控制
+        const bgMusic = document.getElementById('ww2-bg-music');
+
+        // ==========================================
+        // 音效系統 (Web Audio API 合成，無外部檔案)
+        // ==========================================
+        let audioCtx;
+        let engineOsc, engineFilter, engineGain;
+        let isEngineStarted = false;
+
+        // 虎式開炮聲（使用者 GitHub 上的音檔）
+        const FIRE_URL = 'https://raw.githubusercontent.com/liangzhenglai940-dot/Tank-game-3D/main/' +
+            encodeURIComponent('坦克開炮聲') + '/' + encodeURIComponent('虎式開炮聲.wav');
+        let fireBuffer = null;
+        const fireData = fetch(FIRE_URL).then(r => {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.arrayBuffer();
+        });
+        fireData.catch(e => console.warn('虎式開炮聲載入失敗', e));
+
+        // 砲彈爆炸聲
+        const BOOM_URL = 'https://raw.githubusercontent.com/liangzhenglai940-dot/Tank-game-3D/main/' +
+            encodeURIComponent('其他音效') + '/' + encodeURIComponent('炮彈爆炸聲.mp3');
+        let boomBuffer = null;
+        const boomData = fetch(BOOM_URL).then(r => {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.arrayBuffer();
+        });
+        boomData.catch(e => console.warn('爆炸聲載入失敗', e));
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                initEngineSound();
+                boomData.then(d => audioCtx.decodeAudioData(d, b => { boomBuffer = b; },
+                    e => console.warn('爆炸聲解碼失敗', e))).catch(() => {});
+                fireData.then(d => audioCtx.decodeAudioData(d, b => { fireBuffer = b; },
+                    e => console.warn('虎式開炮聲解碼失敗', e))).catch(() => {});
+            }
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            
+            // 播放真實交響背景音樂
+            if (bgMusic && bgMusic.paused) {
+                bgMusic.play().catch(e => console.log("音樂播放受瀏覽器安全限制，等待交互。"));
+            }
+        }
+
+        function initEngineSound() {
+            if (isEngineStarted || !audioCtx) return;
+            isEngineStarted = true;
+            
+            engineOsc = audioCtx.createOscillator();
+            engineOsc.type = 'sawtooth';
+            engineOsc.frequency.value = 40; // 怠速頻率
+            
+            engineFilter = audioCtx.createBiquadFilter();
+            engineFilter.type = 'lowpass';
+            engineFilter.frequency.value = 100; 
+            
+            engineGain = audioCtx.createGain();
+            engineGain.gain.value = 0.5;
+            
+            engineOsc.connect(engineFilter);
+            engineFilter.connect(engineGain);
+            engineGain.connect(audioCtx.destination);
+            engineOsc.start();
+        }
+
+        function stopEngineSound() {
+            if (engineOsc) {
+                try {
+                    engineOsc.stop();
+                    engineOsc.disconnect();
+                } catch(e){}
+                isEngineStarted = false;
+                engineOsc = null;
+            }
+            if (bgMusic) {
+                bgMusic.pause();
+            }
+        }
+
+        function playFireSound() {
+            if (!audioCtx) return;
+            if (fireBuffer) {
+                const src = audioCtx.createBufferSource();
+                src.buffer = fireBuffer;
+                src.playbackRate.value = spec.pitch;
+                src.connect(audioCtx.destination);
+                src.start();
+                return;
+            }
+            // 以下為音檔尚未載入時的備用合成音
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(20, audioCtx.currentTime + 0.6);
+            gainNode.gain.setValueAtTime(1.5, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.8);
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.8);
+
+            const bufferSize = audioCtx.sampleRate * 0.5;
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = buffer;
+            const noiseFilter = audioCtx.createBiquadFilter();
+            noiseFilter.type = 'bandpass';
+            noiseFilter.frequency.value = 800;
+            const noiseGain = audioCtx.createGain();
+            noiseGain.gain.setValueAtTime(1, audioCtx.currentTime);
+            noiseGain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+            noise.connect(noiseFilter);
+            noiseFilter.connect(noiseGain);
+            noiseGain.connect(audioCtx.destination);
+            noise.start();
+
+            const mechOsc = audioCtx.createOscillator();
+            const mechGain = audioCtx.createGain();
+            mechOsc.type = 'square';
+            mechOsc.frequency.setValueAtTime(800, audioCtx.currentTime);
+            mechOsc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.1);
+            mechGain.gain.setValueAtTime(0.5, audioCtx.currentTime);
+            mechGain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+            mechOsc.connect(mechGain);
+            mechGain.connect(audioCtx.destination);
+            mechOsc.start();
+            mechOsc.stop(audioCtx.currentTime + 0.15);
+        }
+
+        function playShellEjectSound() {
+            if (!audioCtx) return;
+            const startTime = audioCtx.currentTime + 0.6; // 延遲0.6秒退殼
+
+            const osc1 = audioCtx.createOscillator();
+            const gain1 = audioCtx.createGain();
+            osc1.type = 'square';
+            osc1.frequency.setValueAtTime(900, startTime);
+            osc1.frequency.exponentialRampToValueAtTime(300, startTime + 0.1);
+            gain1.gain.setValueAtTime(0, audioCtx.currentTime);
+            gain1.gain.setValueAtTime(0.6, startTime);
+            gain1.gain.exponentialRampToValueAtTime(0.01, startTime + 0.15);
+            osc1.connect(gain1);
+            gain1.connect(audioCtx.destination);
+            osc1.start(startTime);
+            osc1.stop(startTime + 0.15);
+
+            const osc2 = audioCtx.createOscillator();
+            const gain2 = audioCtx.createGain();
+            osc2.type = 'sine';
+            osc2.frequency.setValueAtTime(2000, startTime + 0.05);
+            osc2.frequency.exponentialRampToValueAtTime(1200, startTime + 0.3);
+            gain2.gain.setValueAtTime(0, audioCtx.currentTime);
+            gain2.gain.setValueAtTime(0.4, startTime + 0.05);
+            gain2.gain.exponentialRampToValueAtTime(0.01, startTime + 0.3);
+            osc2.connect(gain2);
+            gain2.connect(audioCtx.destination);
+            osc2.start(startTime + 0.05);
+            osc2.stop(startTime + 0.3);
+        }
+
+        function playExplosionSound(position) {
+            if (!audioCtx) return;
+            const dist = camera.position.distanceTo(position);
+            let vol = 1.0 - (dist / 150); // 隨距離衰減
+            if (vol < 0.05) vol = 0.05;
+
+            const startTime = audioCtx.currentTime;
+            if (boomBuffer) {
+                const src = audioCtx.createBufferSource(), g = audioCtx.createGain(), lp = audioCtx.createBiquadFilter();
+                src.buffer = boomBuffer;
+                lp.type = 'lowpass'; lp.frequency.value = Math.max(600, 12000 - dist * 90); // 越遠越悶
+                g.gain.value = Math.max(0.15, vol);
+                src.connect(lp); lp.connect(g); g.connect(audioCtx.destination);
+                src.start();
+                return;
+            }
+
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(100, startTime);
+            osc.frequency.exponentialRampToValueAtTime(20, startTime + 1.0);
+            gainNode.gain.setValueAtTime(2.0 * vol, startTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, startTime + 1.0);
+            
+            const bufferSize = audioCtx.sampleRate;
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * (1 - i/bufferSize);
+            
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = buffer;
+            const noiseFilter = audioCtx.createBiquadFilter();
+            noiseFilter.type = 'lowpass';
+            
+            let cutoff = 2000 - dist * 10; // 越遠越沉悶
+            if (cutoff < 200) cutoff = 200;
+            noiseFilter.frequency.setValueAtTime(cutoff, startTime);
+            
+            const noiseGain = audioCtx.createGain();
+            noiseGain.gain.setValueAtTime(1.5 * vol, startTime);
+            noiseGain.gain.exponentialRampToValueAtTime(0.01, startTime + 1.0);
+            
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            noise.connect(noiseFilter);
+            noiseFilter.connect(noiseGain);
+            noiseGain.connect(audioCtx.destination);
+            
+            osc.start(startTime);
+            osc.stop(startTime + 1.0);
+            noise.start(startTime);
+            noise.stop(startTime + 1.0);
+        }
+
+        // ==========================================
+        // 1. THREE.JS 環境初始化
+        // ==========================================
+        const container = document.getElementById('game-canvas');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87CEEB);
+        scene.fog = new THREE.Fog(0x87CEEB, 20, 150);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5)); // 高解析螢幕不再糊成方格
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        container.appendChild(renderer.domElement);
+
+        const ambientLight = new THREE.AmbientLight(0x404040, 0.8);
+        scene.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(20, 40, 20);
+        dirLight.castShadow = true;
+        dirLight.shadow.camera.left = -40;
+        dirLight.shadow.camera.right = 40;
+        dirLight.shadow.camera.top = 40;
+        dirLight.shadow.camera.bottom = -40;
+        scene.add(dirLight);
+
+        // 天空、霧與陽光
+        const sky = document.createElement('canvas'); sky.width = 2; sky.height = 256;
+        const sk = sky.getContext('2d'), sg = sk.createLinearGradient(0, 0, 0, 256);
+        sg.addColorStop(0, '#4f7fb5'); sg.addColorStop(0.55, '#c4d3d8'); sg.addColorStop(1, '#c4d3d8');
+        sk.fillStyle = sg; sk.fillRect(0, 0, 2, 256);
+        scene.background = new THREE.CanvasTexture(sky);
+        scene.fog = new THREE.Fog(0xc4d3d8, 45, 190);
+        ambientLight.intensity = 0.35;
+        scene.add(new THREE.HemisphereLight(0xcfe0f0, 0x5a4a30, 0.55));
+        dirLight.color.set(0xffe6bd); dirLight.intensity = 0.95;
+        dirLight.shadow.mapSize.set(2048, 2048);
+        scene.add(dirLight.target);
+
+        // 地形：一整塊高度網格
+        const SIZE = 300, SEG = 150, CELL = SIZE / SEG;
+        const hills = [];
+        while (hills.length < 26) {
+            const x = (Math.random() - 0.5) * 260, z = (Math.random() - 0.5) * 260;
+            if (Math.hypot(x, z) < 38) continue;
+            hills.push({ x, z, r: 14 + Math.random() * 18, h: 2 + Math.random() * 5 });
+        }
+        const roadDist = (x, z) => Math.abs(x - 16 * Math.sin(z / 34));
+        function rawHeight(x, z) {
+            let top = 0;
+            for (const h of hills) {
+                const d = Math.hypot(x - h.x, z - h.z) / h.r;
+                if (d < 1) top = Math.max(top, h.h * (1 - d * d) ** 2);
+            }
+            const bumps = Math.sin(x * 0.13) * Math.cos(z * 0.11) * 0.35 + Math.sin((x + z) * 0.05) * 0.4;
+            return top + bumps * Math.min(1, Math.hypot(x, z) / 30);
+        }
+        const groundGeo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG);
+        groundGeo.rotateX(-Math.PI / 2);
+        const gp = groundGeo.attributes.position, heights = [], colors = [];
+        const grassA = new THREE.Color(0x56682c), grassB = new THREE.Color(0x8a8a45),
+              dirt = new THREE.Color(0x8b6f4b), rock = new THREE.Color(0x6f6a58);
+        for (let k = 0; k < gp.count; k++) {
+            const x = gp.getX(k), z = gp.getZ(k), y = rawHeight(x, z);
+            gp.setY(k, y); heights.push(y);
+            const patch = 0.5 + 0.3 * Math.sin(x * 0.07 + Math.sin(z * 0.05) * 2) + (Math.random() - 0.5) * 0.3;
+            const c = grassA.clone().lerp(grassB, THREE.MathUtils.clamp(patch, 0, 1));
+            c.lerp(rock, THREE.MathUtils.clamp((y - 3.5) / 3, 0, 0.8));
+            c.lerp(dirt, THREE.MathUtils.clamp((5 - roadDist(x, z)) / 2.5, 0, 1));
+            colors.push(c.r, c.g, c.b);
+        }
+        groundGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+        groundGeo.computeVertexNormals();
+        const ground = new THREE.Mesh(groundGeo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        // 碰撞高度：與畫面三角面完全一致
+        function getGroundHeight(x, z) {
+            const gx = THREE.MathUtils.clamp((x + SIZE / 2) / CELL, 0, SEG - 0.001);
+            const gz = THREE.MathUtils.clamp((z + SIZE / 2) / CELL, 0, SEG - 0.001);
+            const ix = Math.floor(gx), iz = Math.floor(gz), u = gx - ix, v = gz - iz;
+            const at = (a, b) => heights[b * (SEG + 1) + a];
+            const b = at(ix, iz + 1), d = at(ix + 1, iz);
+            if (u + v <= 1) { const a = at(ix, iz); return a + (d - a) * u + (b - a) * v; }
+            const c = at(ix + 1, iz + 1);
+            return c + (b - c) * (1 - u) + (d - c) * (1 - v);
+        }
+
+        // 松樹與岩石
+        function scatter(geo, color, spots, lift) {
+            const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color }), spots.length);
+            const o = new THREE.Object3D();
+            spots.forEach((p, n) => {
+                o.position.set(p.x, getGroundHeight(p.x, p.z) + lift * p.s, p.z);
+                o.rotation.y = p.x; o.scale.setScalar(p.s); o.updateMatrix();
+                m.setMatrixAt(n, o.matrix);
+            });
+            m.castShadow = m.receiveShadow = true; scene.add(m);
+        }
+        function spotsOffRoad(count, min, range) {
+            const list = [];
+            while (list.length < count) {
+                const x = (Math.random() - 0.5) * 290, z = (Math.random() - 0.5) * 290;
+                if (roadDist(x, z) > 9 && Math.hypot(x, z) > 25) list.push({ x, z, s: min + Math.random() * range });
+            }
+            return list;
+        }
+        const trees = spotsOffRoad(320, 0.8, 0.8);
+        scatter(new THREE.CylinderGeometry(0.2, 0.3, 1.6, 6), 0x54402a, trees, 0.8);
+        scatter(new THREE.ConeGeometry(1.7, 3.2, 8), 0x2f4a2a, trees, 2.8);
+        scatter(new THREE.ConeGeometry(1.2, 2.6, 8), 0x3b5a30, trees, 4.3);
+        scatter(new THREE.DodecahedronGeometry(0.8, 0), 0x7b776b, spotsOffRoad(110, 0.4, 1.4), 0.25);
+
+        const grassDummy = new THREE.Object3D();
+        
+        const bushGeo = new THREE.DodecahedronGeometry(1.2, 0);
+        const bushMat = new THREE.MeshLambertMaterial({ color: 0x2E4A19 });
+        const bushMesh = new THREE.InstancedMesh(bushGeo, bushMat, 150);
+        bushMesh.receiveShadow = true;
+        bushMesh.castShadow = true;
+        for (let i = 0; i < 150; i++) {
+            let gx = (Math.random() - 0.5) * 280;
+            let gz = (Math.random() - 0.5) * 280;
+            let gy = getGroundHeight(gx, gz);
+            grassDummy.position.set(gx, gy, gz);
+            grassDummy.scale.setScalar(Math.random() * 0.8 + 0.5);
+            grassDummy.rotation.y = Math.random() * Math.PI;
+            grassDummy.updateMatrix();
+            bushMesh.setMatrixAt(i, grassDummy.matrix);
+        }
+        scene.add(bushMesh);
+
+        const grassBladeGeo = new THREE.ConeGeometry(0.25, 1.2, 3);
+        grassBladeGeo.translate(0, 0.6, 0); 
+        const grassBladeMat = new THREE.MeshLambertMaterial({ color: 0x4B6E20 });
+        const grassBladeMesh = new THREE.InstancedMesh(grassBladeGeo, grassBladeMat, 4000);
+        for (let i = 0; i < 4000; i++) {
+            let gx = (Math.random() - 0.5) * 280;
+            let gz = (Math.random() - 0.5) * 280;
+            let gy = getGroundHeight(gx, gz);
+            grassDummy.position.set(gx, gy, gz);
+            grassDummy.rotation.set((Math.random() - 0.5) * 0.2, Math.random() * Math.PI, (Math.random() - 0.5) * 0.2);
+            grassDummy.scale.setScalar(Math.random() * 0.5 + 0.5);
+            grassDummy.updateMatrix();
+            grassBladeMesh.setMatrixAt(i, grassDummy.matrix);
+        }
+        scene.add(grassBladeMesh);
+
+        // ==========================================
+        // 煙霧與爆炸特效材質準備
+        // ==========================================
+        const smokeParticles = [];
+        const smokeGeo = new THREE.PlaneGeometry(1.2, 1.2);
+        
+        // 用許多柔邊小團疊成一朵不規則的煙
+        function makePuffCanvas() {
+            const c = document.createElement('canvas'); c.width = c.height = 128;
+            const g = c.getContext('2d');
+            for (let n = 0; n < 28; n++) {
+                const a = Math.random() * 6.283, d = Math.random() * 30, r = 16 + Math.random() * 18;
+                const x = 64 + Math.cos(a) * d, y = 64 + Math.sin(a) * d;
+                const gr = g.createRadialGradient(x, y, 0, x, y, r);
+                const v = Math.round(150 + (1 - y / 128) * 90 + Math.random() * 30); // 上亮下暗
+                gr.addColorStop(0, `rgba(${v},${v},${v},0.24)`); gr.addColorStop(1, `rgba(${v},${v},${v},0)`);
+                g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+            }
+            return c;
+        }
+        const smokeTexCanvas = makePuffCanvas();
+        const smokeTexture = new THREE.CanvasTexture(smokeTexCanvas);
+        const smokeMat = new THREE.MeshBasicMaterial({ map: smokeTexture, color: 0x8c8a86, transparent: true, opacity: 0.6, depthWrite: false });
+
+        function createSmokeParticle(pos) {
+            const particle = new THREE.Mesh(smokeGeo, smokeMat.clone());
+            particle.position.copy(pos);
+            particle.position.y += 0.2; 
+            particle.position.x += (Math.random() - 0.5) * 0.3;
+            particle.position.z += (Math.random() - 0.5) * 0.3;
+            
+            particle.userData = {
+                life: 1.0,
+                velY: 0.05 + Math.random() * 0.05,
+                velX: (Math.random() - 0.5) * 0.03,
+                velZ: (Math.random() - 0.5) * 0.03
+            };
+            scene.add(particle);
+            smokeParticles.push(particle);
+        }
+
+        // 粒子特效：火光、煙、土塊
+        const explosions = [];
+        const puffCanvas = makePuffCanvas();
+        const puffTex = new THREE.CanvasTexture(puffCanvas);
+        const blastLight = new THREE.PointLight(0xff9933, 0, 35); // 共用燈光避免卡頓
+        scene.add(blastLight);
+
+        function spawnFx(pos, vel, color, size, grow, life, gravity = 0, glow = false, opacity = 1) {
+            const m = new THREE.SpriteMaterial({ map: puffTex, color, transparent: true, depthWrite: false,
+                opacity, blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending });
+            const p = new THREE.Sprite(m);
+            p.position.copy(pos); p.scale.setScalar(size);
+            m.color.offsetHSL(0, 0, (Math.random() - 0.5) * 0.1);
+            m.rotation = Math.random() * 6.283;
+            p.userData = { vel, grow, gravity, opacity, age: 0, life, spin: (Math.random() - 0.5) * 0.02,
+                cool: glow ? new THREE.Color(0x3a2418) : null };
+            scene.add(p); explosions.push(p);
+        }
+        const rand = n => (Math.random() - 0.5) * n;
+        const vec = (x, y, z) => new THREE.Vector3(x, y, z);
+
+        function createExplosionVisual(pos) {
+            const up = h => pos.clone().add(vec(rand(1.2), h, rand(1.2)));
+            spawnFx(up(0.8), vec(0,0,0), 0xfff2c0, 7, 0.6, 7, 0, true);                       // 閃光
+            for (let i = 0; i < 12; i++)                                                       // 火球
+                spawnFx(up(0.5), vec(rand(0.22), Math.random()*0.18, rand(0.22)), i % 2 ? 0xff7a1a : 0xffc040, 1.4, 0.12, 18 + i, 0, true);
+            for (let i = 0; i < 26; i++)                                                       // 飛濺土塊
+                spawnFx(up(0.2), vec(rand(0.45), 0.2 + Math.random()*0.4, rand(0.45)), 0x3b2a18, 0.25 + Math.random()*0.35, 0, 45, 0.018);
+            for (let i = 0; i < 14; i++)                                                       // 煙柱
+                spawnFx(up(Math.random()*1.5), vec(rand(0.05), 0.03 + Math.random()*0.07, rand(0.05)), i % 3 ? 0x55534f : 0x77736a, 1.8, 0.05, 80 + i*4, 0, false, 0.75);
+            for (let i = 0; i < 16; i++) {                                                     // 貼地塵浪
+                const a = i * Math.PI / 8;
+                spawnFx(up(0.3), vec(Math.cos(a)*0.22, 0.005, Math.sin(a)*0.22), 0x8f897c, 1.2, 0.09, 36, 0, false, 0.6);
+            }
+            blastLight.position.copy(pos); blastLight.position.y += 2; blastLight.intensity = 4;
+            playExplosionSound(pos);
+        }
+
+        function createMuzzleBlast(pos, dir) {
+            for (let i = 0; i < 6; i++)
+                spawnFx(pos.clone().addScaledVector(dir, i*0.35), dir.clone().multiplyScalar(0.05), i < 3 ? 0xfff0b0 : 0xff8a20, 1.6 - i*0.18, 0.08, 7 + i, 0, true);
+            for (let i = 0; i < 14; i++)
+                spawnFx(pos.clone(), dir.clone().multiplyScalar(Math.random()*0.18).add(vec(rand(0.09), rand(0.06), rand(0.09))), 0xaaa8a2, 0.8, 0.07, 50 + i*2, 0, false, 0.55);
+        }
+
+        const markers = [];
+
+        function placeMarker() {
+            const raycaster = new THREE.Raycaster();
+            raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+            const intersects = raycaster.intersectObject(ground);
+            if (intersects.length > 0) {
+                const hitPoint = intersects[0].point;
+                
+                const markerGroup = new THREE.Group();
+                markerGroup.position.copy(hitPoint);
+                
+                const coneGeo = new THREE.ConeGeometry(0.3, 1.2, 16);
+                coneGeo.rotateX(Math.PI);
+                const coneMat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+                const cone = new THREE.Mesh(coneGeo, coneMat);
+                cone.position.y = 1.5;
+                markerGroup.add(cone);
+                
+                const beamGeo = new THREE.CylinderGeometry(0.06, 0.06, 20, 8, 1, true);
+                const beamMat = new THREE.MeshBasicMaterial({ color: 0xff0000, transparent: true, opacity: 0.4, side: THREE.DoubleSide });
+                const beam = new THREE.Mesh(beamGeo, beamMat);
+                beam.position.y = 10;
+                markerGroup.add(beam);
+                
+                scene.add(markerGroup);
+                markerGroup.userData = { spawnTime: Date.now(), duration: 5000 };
+                markers.push(markerGroup);
+                
+                if (audioCtx) {
+                    const osc = audioCtx.createOscillator();
+                    const gainNode = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.1);
+                    gainNode.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+                    osc.connect(gainNode);
+                    gainNode.connect(audioCtx.destination);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.15);
+                }
+            }
+        }
+
+        // ==========================================
+        // 2. 構建 虎式坦克
+        // ==========================================
+        const tankGroup = new THREE.Group();
+        tankGroup.rotation.order = 'YXZ';
+        scene.add(tankGroup);
+
+        const camoCanvas = document.createElement('canvas');
+        camoCanvas.width = 512;
+        camoCanvas.height = 512;
+        const cCtx = camoCanvas.getContext('2d');
+        cCtx.fillStyle = '#9c8c5e'; 
+        cCtx.fillRect(0, 0, 512, 512);
+
+        function drawCamoBlob(ctx, x, y, size, color) {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            for(let j=0; j<6; j++) {
+                ctx.arc(x + (Math.random()-0.5)*size, y + (Math.random()-0.5)*size, size*0.7, 0, Math.PI*2);
+            }
+            ctx.fill();
+        }
+
+        for(let i=0; i<35; i++) {
+            drawCamoBlob(cCtx, Math.random()*512, Math.random()*512, 45, '#4A3B2C'); 
+            drawCamoBlob(cCtx, Math.random()*512, Math.random()*512, 45, '#3C4231'); 
+        }
+
+        const camoTexture = new THREE.CanvasTexture(camoCanvas);
+        camoTexture.wrapS = THREE.RepeatWrapping;
+        camoTexture.wrapT = THREE.RepeatWrapping;
+        camoTexture.repeat.set(2, 2);
+
+        const armorMaterial = new THREE.MeshLambertMaterial({ map: camoTexture }); 
+        const metalMaterial = new THREE.MeshLambertMaterial({ color: 0x333333 });
+
+        const trackCanvas = document.createElement('canvas');
+        trackCanvas.width = 128;
+        trackCanvas.height = 128;
+        const tCtx = trackCanvas.getContext('2d');
+        tCtx.fillStyle = '#1a1a1a'; 
+        tCtx.fillRect(0, 0, 128, 128);
+        for(let i=0; i<128; i+=16) { 
+            tCtx.fillStyle = '#050505';
+            tCtx.fillRect(0, i, 128, 4); 
+            tCtx.fillStyle = '#4a4a4a';
+            tCtx.fillRect(0, i+4, 128, 10); 
+            tCtx.fillStyle = '#777777';
+            tCtx.fillRect(10, i+6, 108, 4); 
+            tCtx.fillStyle = '#222222';
+            tCtx.fillRect(10, i+10, 108, 2); 
+        }
+        const trackTexture = new THREE.CanvasTexture(trackCanvas);
+        trackTexture.wrapS = THREE.RepeatWrapping;
+        trackTexture.wrapT = THREE.RepeatWrapping;
+        trackTexture.repeat.set(1, 20); 
+
+        // 車輛數據：極速 km/h、裝填毫秒、砲塔 度/秒、俯仰角 度
+        const SPECS = {
+            tiger: { name: '虎式', fwd: 45, rev: 8, accel: 3.8, reload: 8000, traverse: 19, up: 15, down: 8, mv: 773, pitch: 1 },
+            is2:   { name: 'IS-2', fwd: 37, rev: 14, accel: 3.5, reload: 22000, traverse: 14, up: 20, down: 3, mv: 800, pitch: 0.78 }
+        };
+        let spec = SPECS.tiger;
+        const UNIT = 1.13 / 3.6; // km/h → 遊戲單位/秒
+
+        // 虎式 H1/E：箱型車體、交錯負重輪、前置主動輪、寬履帶
+        camoTexture.wrapS = camoTexture.wrapT = THREE.RepeatWrapping;
+        const darkMat = new THREE.MeshLambertMaterial({ color: 0x1c1c1a });
+        const paintMat = new THREE.MeshLambertMaterial({ color: 0x8f8258 });
+        const trackMat = new THREE.MeshLambertMaterial({ color: 0x3a342d });
+        function part(parent, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) {
+            const m = new THREE.Mesh(geo, mat);
+            m.position.set(x, y, z); m.rotation.set(rx, ry, rz);
+            m.castShadow = true; parent.add(m); return m;
+        }
+        const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+        const cyl = (r, h, n = 20) => new THREE.CylinderGeometry(r, r, h, n);
+        const HP = Math.PI / 2;
+        function sideProfile(points, width) {
+            const sh = new THREE.Shape(points.map(p => new THREE.Vector2(p[0], p[1])));
+            const g = new THREE.ExtrudeGeometry(sh, { depth: width, bevelEnabled: false });
+            g.rotateY(-HP); g.translate(width / 2, 0, 0); return g;
+        }
+        // 下車體（夾在履帶間）與上車體（跨在履帶上）
+        part(tankGroup, sideProfile([[-3,0.55],[2.55,0.55],[3.1,1.05],[3.1,1.3],[-3,1.3]], 2.5), armorMaterial, 0,0,0);
+        part(tankGroup, sideProfile([[-3,1.28],[3.1,1.28],[2.35,1.5],[2.3,1.95],[-3,1.95]], 3.5), armorMaterial, 0,0,0);
+        // 駕駛觀察窗（左）、球型機槍座（右）
+        part(tankGroup, box(0.6,0.22,0.12), armorMaterial, 0.8,1.72,2.36);
+        part(tankGroup, box(0.36,0.05,0.14), darkMat, 0.8,1.72,2.37);
+        part(tankGroup, new THREE.SphereGeometry(0.2,16,12), armorMaterial, -0.8,1.7,2.32);
+        part(tankGroup, cyl(0.04,0.6,8), darkMat, -0.8,1.7,2.7, HP);
+        for (const s of [1,-1]) {
+            part(tankGroup, box(0.78,0.06,5.7), armorMaterial, s*1.77,1.38,-0.1);   // 履帶蓋
+            part(tankGroup, box(0.78,0.05,0.6), armorMaterial, s*1.77,1.3,3.02, 0.3); // 前擋泥板
+            part(tankGroup, box(0.78,0.05,0.5), armorMaterial, s*1.77,1.3,-3.15, -0.3);
+            part(tankGroup, cyl(0.2,0.95), trackMat, s*0.7,1.45,-3.2);              // 直立排氣管
+            part(tankGroup, new THREE.CylinderGeometry(0.27,0.27,0.8,16,1,true,HP,Math.PI), armorMaterial, s*0.7,1.35,-3.22);
+            part(tankGroup, cyl(0.33,0.06), armorMaterial, s*0.95,1.98,1.75);        // 艙蓋
+            part(tankGroup, cyl(0.42,0.04), darkMat, s*1.15,1.97,-2.1);              // 散熱風扇
+            part(tankGroup, box(0.9,0.04,0.7), darkMat, s*1.1,1.97,-1.15);
+            part(tankGroup, cyl(0.025,3.2,6), darkMat, s*1.68,2.02,-0.4, HP);        // 鋼纜
+        }
+        part(tankGroup, cyl(0.13,0.2,12), darkMat, 0,2.02,2.15, HP);                  // 中央車燈
+        for (let i = -3; i <= 3; i++) part(tankGroup, box(0.3,0.34,0.08), trackMat, i*0.34,1.08,3.14); // 備用履帶
+
+        // 排氣口位置（黑煙特效使用）
+        const [exhaustL, exhaustR] = [0.7, -0.7].map(x => {
+            const o = new THREE.Object3D(); o.position.set(x, 1.95, -3.2); tankGroup.add(o); return o;
+        });
+        // 合併多個方塊，讓每條履帶只需一次繪製
+        function merge(list) {
+            const pos = [], nor = [];
+            list.forEach(g => { const n = g.index ? g.toNonIndexed() : g;
+                pos.push(...n.attributes.position.array); nor.push(...n.attributes.normal.array); });
+            const out = new THREE.BufferGeometry();
+            out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+            out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+            return out;
+        }
+        // 履帶板：底板、橫向抓地齒、兩端連接塊、中央導齒（+Y 朝外）
+        const linkGeo = merge([
+            box(0.72,0.05,0.135),
+            box(0.66,0.04,0.045).translate(0,0.042,0),
+            box(0.05,0.075,0.17).translate(0.37,0,0),
+            box(0.05,0.075,0.17).translate(-0.37,0,0),
+            box(0.05,0.11,0.07).translate(0,-0.075,0)
+        ]);
+        const numTrackLinks = 84;
+        let trackX = 1.72;
+        const trackMeshes = [1,-1].map(() => {
+            const m = new THREE.InstancedMesh(linkGeo, trackMat, numTrackLinks);
+            m.castShadow = true; m.frustumCulled = false; tankGroup.add(m); return m;
+        });
+        let leftTrackProgress = 0;
+        let rightTrackProgress = 0;
+
+        let wheelRadius = 0.5, wheelY = 0.57;
+        let axleZ = Array.from({ length: 8 }, (_, i) => 2.0 - i * 0.57);
+        let sprocket = { z: 2.8, y: 0.8, r: 0.42 }, idler = { z: -2.75, y: 0.72, r: 0.4 };
+        // 側視路徑：底部由前往後 → 後惰輪 → 上方垂放在負重輪上 → 前主動輪
+        function trackPath(h) {
+            const y = i => h[i] === undefined ? wheelY : h[i];
+            const p = axleZ.map((z, i) => [z, y(i) - wheelRadius - 0.04]);
+            const arc = (c, from) => { for (let k = 0; k <= 8; k++) {
+                const a = from - k / 8 * Math.PI;
+                p.push([c.z + Math.cos(a) * (c.r + 0.04), c.y + Math.sin(a) * (c.r + 0.04)]); } };
+            arc(idler, 3 * HP);
+            if (spec === SPECS.is2) for (const z of [-1.7, 0, 1.7]) p.push([z, 1.2]); // 托帶輪
+            else for (let i = 7; i >= 0; i--) {
+                p.push([axleZ[i], y(i) + wheelRadius + 0.05]);
+                if (i) p.push([(axleZ[i] + axleZ[i-1]) / 2, (y(i) + y(i-1)) / 2 + wheelRadius + 0.02]);
+            }
+            arc(sprocket, HP);
+            return p;
+        }
+        const dummy = new THREE.Object3D();
+        function refreshTracksAnimation(leftH = [], rightH = []) {
+            [[leftH, leftTrackProgress, trackX], [rightH, rightTrackProgress, -trackX]].forEach(([h, progress, x], side) => {
+                const p = trackPath(h);
+                const len = p.map((a, i) => { const b = p[(i+1) % p.length]; return Math.hypot(b[0]-a[0], b[1]-a[1]); });
+                const total = len.reduce((a, b) => a + b, 0);
+                for (let n = 0; n < numTrackLinks; n++) {
+                    let d = (((n * total / numTrackLinks + progress) % total) + total) % total, i = 0;
+                    while (d > len[i] && i < p.length - 1) d -= len[i++];
+                    const a = p[i], b = p[(i+1) % p.length], t = len[i] ? d / len[i] : 0;
+                    dummy.position.set(x, a[1] + (b[1]-a[1]) * t, a[0] + (b[0]-a[0]) * t);
+                    dummy.rotation.x = Math.atan2(a[1]-b[1], b[0]-a[0]);
+                    dummy.updateMatrix();
+                    trackMeshes[side].setMatrixAt(n, dummy.matrix);
+                }
+                trackMeshes[side].instanceMatrix.needsUpdate = true;
+            });
+        }
+
+        // 車輪：軸向為 X
+        const axial = g => g.rotateZ(HP);
+        const tyreGeo = axial(new THREE.CylinderGeometry(0.5,0.5,0.13,32,1,true));
+        const rimGeo = new THREE.TorusGeometry(0.43,0.03,8,32).rotateY(HP);
+        const discGeo = axial(cyl(0.44,0.09,32));
+        const hubGeo = axial(cyl(0.13,0.17,12));
+        const boltGeo = merge(Array.from({ length: 12 }, (_, k) =>
+            box(0.13,0.045,0.045).translate(0, Math.cos(k*Math.PI/6)*0.33, Math.sin(k*Math.PI/6)*0.33)));
+        const toothGeo = merge(Array.from({ length: 20 }, (_, k) =>
+            box(0.66,0.09,0.06).translate(0,0.43,0).rotateX(k*Math.PI/10)));
+        const ringGeo = axial(cyl(0.4,0.07,20));
+        const allWheels = [];
+        function createWheel(x, y, z, type, axle, radius) {
+            const wheel = new THREE.Group();
+            wheel.position.set(x, y, z);
+            if (type === "sprocket") {
+                for (const o of [0.29,-0.29]) part(wheel, ringGeo, paintMat, o,0,0);
+                part(wheel, toothGeo, trackMat, 0,0,0);
+                part(wheel, axial(cyl(0.17,0.78,12)), paintMat, 0,0,0);
+            } else {
+                part(wheel, tyreGeo, darkMat, 0,0,0);
+                part(wheel, discGeo, paintMat, 0,0,0);
+                part(wheel, rimGeo, paintMat, Math.sign(x)*0.06,0,0);
+                part(wheel, hubGeo, paintMat, 0,0,0);
+                part(wheel, boltGeo, trackMat, 0,0,0);
+                if (type === "idler") wheel.scale.setScalar(0.8);
+            }
+            wheel.userData = { type, axle, radius, baseX: x, baseY: y, baseZ: z };
+            tankGroup.add(wheel); allWheels.push(wheel);
+        }
+        for (const s of [1,-1]) {
+            axleZ.forEach((z, i) => (i % 2 ? [1.72] : [1.93,1.51]).forEach(x =>
+                createWheel(s*x, wheelY, z, "road", i, wheelRadius)));
+            createWheel(s*1.72, sprocket.y, sprocket.z, "sprocket", 0, sprocket.r);
+            for (const x of [1.91,1.53]) createWheel(s*x, idler.y, idler.z, "idler", 0, idler.r);
+        }
+
+        const cameraArm = new THREE.Group();
+        cameraArm.rotation.order = 'YXZ'; 
+        cameraArm.position.set(0, 1.7, 0.2); 
+        tankGroup.add(cameraArm);
+
+        const turretGroup = new THREE.Group();
+        turretGroup.position.set(0, 1.95, 0.2); 
+        tankGroup.add(turretGroup);
+
+        const plan = new THREE.Shape();
+        plan.moveTo(-1.05, 1.25); plan.lineTo(1.05, 1.25); plan.lineTo(1.3, 0.2);
+        plan.absarc(0, -0.2, 1.3, 0, Math.PI, true); plan.lineTo(-1.05, 1.25);
+        const turretGeo = new THREE.ExtrudeGeometry(plan, { depth: 0.97, bevelEnabled: false, curveSegments: 24 });
+        turretGeo.rotateX(HP); turretGeo.translate(0, 0.97, 0);
+        part(turretGroup, turretGeo, armorMaterial, 0,0,0);
+        part(turretGroup, box(1.7,0.65,0.55), armorMaterial, 0,0.5,-1.7);      // 後置物箱
+        part(turretGroup, cyl(0.4,0.32), armorMaterial, 0.6,1.13,-0.55);         // 車長塔
+        part(turretGroup, cyl(0.3,0.05), darkMat, 0.6,1.31,-0.55);
+        for (let k = 0; k < 6; k++) part(turretGroup, box(0.14,0.05,0.04), darkMat,
+            0.6 + Math.sin(k*Math.PI/3)*0.39, 1.19, -0.55 + Math.cos(k*Math.PI/3)*0.39, 0, k*Math.PI/3);
+        part(turretGroup, cyl(0.3,0.05), armorMaterial, -0.55,1.0,-0.2);        // 裝填手艙蓋
+        part(turretGroup, cyl(0.2,0.12), armorMaterial, -0.2,1.02,-0.85);        // 排風罩
+        for (const s of [1,-1]) for (let k = 0; k < 3; k++)
+            part(turretGroup, cyl(0.07,0.24,8), darkMat, s*1.36,0.72,0.55-k*0.2, 0.5, 0, -s*0.5);
+
+        // ===== 外觀細節 =====
+        const steelMat = new THREE.MeshLambertMaterial({ color: 0x55524a });
+        const woodMat = new THREE.MeshLambertMaterial({ color: 0x7a5530 });
+        const lampMat = new THREE.MeshBasicMaterial({ color: 0xd8d2b0 });
+        const ring = new THREE.TorusGeometry(0.11, 0.035, 8, 16);
+        const bolts = [];
+        const bolt = (x, y, z) => bolts.push(box(0.055, 0.055, 0.055).translate(x, y, z));
+        for (let i = -7; i <= 7; i++) { bolt(i*0.23, 1.92, 2.34); bolt(i*0.23, 1.56, 2.34); }
+        for (const s of [1,-1]) {
+            for (let i = 0; i < 18; i++) bolt(s*1.76, 1.88, -2.85 + i*0.29);
+            for (let i = 0; i < 6; i++) part(tankGroup, box(0.04,0.3,0.05), steelMat, s*2.17,1.26,-2.4 + i*0.9); // 側裙掛架
+            for (const z of [3.18,-3.08]) part(tankGroup, ring, steelMat, s*1.05, 0.85, z, 0, HP);                // 拖鉤
+            part(tankGroup, box(0.16,0.14,0.14), armorMaterial, s*1.45,2.03,2.12);                              // 車燈座
+            part(tankGroup, cyl(0.07,0.05,12), lampMat, s*1.45,2.03,2.2, HP);
+            part(tankGroup, cyl(0.035,2.4,8), steelMat, s*1.45,2.0,-1.0, HP);                                   // 通管桿
+        }
+        // 工具：鏟、斧、撬棍、千斤頂
+        part(tankGroup, cyl(0.035,1.3,8), woodMat, -1.6,2.0,0.7, HP);
+        part(tankGroup, box(0.26,0.04,0.36), steelMat, -1.6,2.0,1.48);
+        part(tankGroup, cyl(0.035,1.0,8), woodMat, 1.6,2.0,0.6, HP);
+        part(tankGroup, box(0.28,0.07,0.16), steelMat, 1.56,2.0,1.1);
+        part(tankGroup, cyl(0.03,1.8,6), steelMat, 1.3,1.98,0.7, HP);
+        part(tankGroup, cyl(0.15,0.8,12), steelMat, 0,0.95,-3.14, 0,0,HP);
+        part(tankGroup, cyl(0.07,1.0,8), armorMaterial, 0,0.95,-3.14, 0,0,HP);
+        part(tankGroup, cyl(0.015,2.2,5), darkMat, -1.55,3.0,-2.75);                                            // 天線
+        part(tankGroup, merge(bolts), steelMat, 0,0,0);
+        // 砲塔：備用履帶、潛望鏡、防空機槍、提把
+        for (const s of [1,-1]) for (let i = 0; i < 4; i++) {
+            const a = s*(0.35 + i*0.19);
+            part(turretGroup, box(0.23,0.5,0.08), trackMat, -Math.sin(a)*1.34, 0.45, -0.2-Math.cos(a)*1.34, 0, a);
+        }
+        for (const x of [-0.6,0.15]) part(turretGroup, box(0.2,0.1,0.14), steelMat, x,1.02,0.75);
+        part(turretGroup, new THREE.TorusGeometry(0.46,0.025,6,28), steelMat, 0.6,1.34,-0.55, HP);
+        part(turretGroup, box(0.1,0.12,0.4), darkMat, 0.6,1.46,-0.12);
+        part(turretGroup, cyl(0.025,0.65,8), darkMat, 0.6,1.47,0.38, HP);
+        for (const s of [1,-1]) part(turretGroup, cyl(0.025,0.6,6), steelMat, s*0.8,1.04,0.2, HP);
+        // 編號與鐵十字
+        function decal(parent, draw, w, h, x, y, z) {
+            const c = document.createElement('canvas'); c.width = 128; c.height = 64;
+            draw(c.getContext('2d'));
+            const m = new THREE.MeshLambertMaterial({ map: new THREE.CanvasTexture(c), transparent: true });
+            part(parent, new THREE.PlaneGeometry(w, h), m, x, y, z, 0, Math.sign(x)*HP);
+        }
+        for (const s of [1,-1]) {
+            decal(turretGroup, g => { g.font = 'bold 52px sans-serif'; g.textAlign = 'center';
+                g.lineWidth = 6; g.strokeStyle = '#eee'; g.strokeText('131', 64, 50);
+                g.fillStyle = '#8c1d18'; g.fillText('131', 64, 50); }, 0.8, 0.4, s*1.315, 0.52, -0.25);
+            decal(tankGroup, g => { g.fillStyle = '#eee'; g.fillRect(52,8,24,48); g.fillRect(40,20,48,24);
+                g.fillStyle = '#111'; g.fillRect(57,8,14,48); g.fillRect(40,25,48,14); }, 0.8, 0.4, s*1.757, 1.62, 0.3);
+        }
+
+        const cupolaObsPoint = new THREE.Object3D();
+        cupolaObsPoint.position.set(0.6, 1.5, -0.55);
+        turretGroup.add(cupolaObsPoint);
+
+        const gunElevationGroup = new THREE.Group();
+        gunElevationGroup.position.set(0, 0.5, 1.3);
+        turretGroup.add(gunElevationGroup);
+        part(gunElevationGroup, box(1.9,0.75,0.28), armorMaterial, 0,0,0.08);    // 寬砲盾
+        part(gunElevationGroup, cyl(0.27,0.9), armorMaterial, 0,0,0.55, HP);     // 砲根套筒
+        part(gunElevationGroup, cyl(0.2,0.5), armorMaterial, 0,0,1.2, HP);
+        for (const x of [0.5,0.68]) part(gunElevationGroup, cyl(0.05,0.06,10), darkMat, x,0.12,0.23, HP);
+        part(gunElevationGroup, cyl(0.035,0.3,8), darkMat, -0.55,0,0.35, HP);    // 同軸機槍
+        const gun = part(gunElevationGroup, new THREE.CylinderGeometry(0.11,0.15,5.0,20), armorMaterial, 0,0,2.6, HP);
+        const brake1 = part(gunElevationGroup, cyl(0.23,0.24), armorMaterial, 0,0,5.1, HP);
+        const brake2 = part(gunElevationGroup, cyl(0.21,0.16), armorMaterial, 0,0,5.4, HP);
+        part(brake1, cyl(0.13,0.34), darkMat, 0,0.14,0);
+
+        const firePoint = new THREE.Object3D();
+        firePoint.position.set(0, 0, 5.6);
+        gunElevationGroup.add(firePoint);
+
+        const flashLight = new THREE.PointLight(0xffaa00, 0, 15);
+        firePoint.add(flashLight);
+        const flashGeo = new THREE.SphereGeometry(0.6, 8, 8);
+        const flashMat = new THREE.MeshBasicMaterial({ color: 0xffaa00, transparent: true, opacity: 0 });
+        const muzzleFlash = new THREE.Mesh(flashGeo, flashMat);
+        firePoint.add(muzzleFlash);
+        muzzleFlash.visible = false;
+
+        let gunRecoilFactor = 0;
+        const scrollTracks = [];
+        let driveSpeed = 0, turnRate = 0, bodyKick = 0, basePitch = 0;
+
+        // ==========================================
+        // 3. 車體操作邏輯 (左搖桿) 
+        // ==========================================
+        const controls = {
+            moveY: 0,
+            moveX: 0
+        };
+
+        let joystickTouchId = null; 
+
+        function setupJoystick(baseId, knobId, isLeft) {
+            const base = document.getElementById(baseId);
+            const knob = document.getElementById(knobId);
+            const maxRadius = 50; 
+
+            base.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (isGamePaused) return;
+                initAudio(); 
+                for(let i=0; i<e.changedTouches.length; i++){
+                    if(joystickTouchId === null) {
+                        joystickTouchId = e.changedTouches[i].identifier;
+                        updateJoystick(e.changedTouches[i], base, knob, maxRadius, isLeft);
+                    }
+                }
+            }, {passive: false});
+
+            base.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (isGamePaused) return;
+                for(let i=0; i<e.changedTouches.length; i++){
+                    if(e.changedTouches[i].identifier === joystickTouchId) {
+                        updateJoystick(e.changedTouches[i], base, knob, maxRadius, isLeft);
+                    }
+                }
+            }, {passive: false});
+
+            const resetJoystick = (e) => {
+                for(let i=0; i<e.changedTouches.length; i++){
+                    if(e.changedTouches[i].identifier === joystickTouchId) {
+                        joystickTouchId = null;
+                        knob.style.transform = `translate(-50%, -50%)`;
+                        if(isLeft) { controls.moveX = 0; controls.moveY = 0; }
+                    }
+                }
+            };
+
+            base.addEventListener('touchend', resetJoystick);
+            base.addEventListener('touchcancel', resetJoystick);
+        }
+
+        function updateJoystick(touch, base, knob, maxRadius, isLeft) {
+            const rect = base.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+            
+            let dx = touch.clientX - centerX;
+            let dy = touch.clientY - centerY;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+            
+            if (distance > maxRadius) {
+                dx = (dx / distance) * maxRadius;
+                dy = (dy / distance) * maxRadius;
+            }
+
+            knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+
+            const normalizedX = dx / maxRadius;
+            const normalizedY = dy / maxRadius;
+
+            if (isLeft) {
+                controls.moveX = normalizedX; 
+                controls.moveY = -normalizedY; 
+            }
+        }
+
+        setupJoystick('left-joystick', 'left-knob', true);
+
+        // ==========================================
+        // 4. 滑動畫面控制觀察視角與俯仰角偵測
+        // ==========================================
+        let swipeTouchId = null; 
+        let previousTouchX = 0;
+        let previousTouchY = 0; 
+
+        const startSwipe = (x, y) => {
+            previousTouchX = x;
+            previousTouchY = y;
+        };
+
+        const moveSwipe = (x, y) => {
+            if (isGamePaused) return;
+            const deltaX = x - previousTouchX;
+            const deltaY = y - previousTouchY;
+            
+            cameraArm.rotation.y -= deltaX * 0.006; 
+            cameraArm.rotation.x += deltaY * 0.004; 
+            
+            const depLimit = -spec.up * (Math.PI / 180); // 負值為仰角 
+            const eleLimit = spec.down * (Math.PI / 180);
+            cameraArm.rotation.x = Math.max(depLimit, Math.min(eleLimit, cameraArm.rotation.x));
+            
+            previousTouchX = x;
+            previousTouchY = y;
+        };
+
+        container.addEventListener('touchstart', (e) => {
+            e.preventDefault(); 
+            if (isGamePaused) return;
+            initAudio();
+            for(let i=0; i<e.changedTouches.length; i++){
+                if(swipeTouchId === null && e.changedTouches[i].identifier !== joystickTouchId) {
+                    swipeTouchId = e.changedTouches[i].identifier;
+                    startSwipe(e.changedTouches[i].clientX, e.changedTouches[i].clientY);
+                }
+            }
+        }, {passive: false});
+        
+        container.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            if (isGamePaused) return;
+            for(let i=0; i<e.changedTouches.length; i++){
+                if(e.changedTouches[i].identifier === swipeTouchId) {
+                    moveSwipe(e.changedTouches[i].clientX, e.changedTouches[i].clientY);
+                }
+            }
+        }, {passive: false});
+        
+        const endSwipeTouch = (e) => {
+            for(let i=0; i<e.changedTouches.length; i++){
+                if(e.changedTouches[i].identifier === swipeTouchId) {
+                    swipeTouchId = null;
+                }
+            }
+        };
+        container.addEventListener('touchend', endSwipeTouch);
+        container.addEventListener('touchcancel', endSwipeTouch);
+
+        let isMouseSwiping = false;
+        container.addEventListener('mousedown', (e) => { 
+            if (isGamePaused) return;
+            initAudio(); 
+            isMouseSwiping = true; 
+            startSwipe(e.clientX, e.clientY); 
+        });
+        container.addEventListener('mousemove', (e) => { if(isMouseSwiping) moveSwipe(e.clientX, e.clientY); });
+        window.addEventListener('mouseup', () => { isMouseSwiping = false; });
+
+        // ==========================================
+        // 5. 瞄準鏡功能與車長觀察模式
+        // ==========================================
+        let isSniperMode = false;
+        let isObsMode = false;
+        let currentObsFov = 45; 
+
+        const scopeBtn = document.getElementById('scope-btn');
+        const obsBtn = document.getElementById('obs-btn');
+        const realisticScope = document.getElementById('realistic-scope');
+        const realisticObsScope = document.getElementById('realistic-obs-scope');
+        const crosshair3p = document.getElementById('crosshair-3p');
+        const fireBtn = document.getElementById('fire-btn');
+
+        const toggleScope = (e) => {
+            if(e) { e.preventDefault(); e.stopPropagation(); }
+            if (isGamePaused) return;
+            initAudio();
+            isSniperMode = !isSniperMode;
+            
+            if (isSniperMode) {
+                if (isObsMode) toggleObs(); 
+                realisticScope.style.display = 'block';
+                crosshair3p.style.display = 'none';
+                scopeBtn.style.background = 'rgba(0, 255, 0, 0.6)';
+            } else {
+                realisticScope.style.display = 'none';
+                if (!isObsMode) crosshair3p.style.display = 'block';
+                scopeBtn.style.background = 'rgba(255, 255, 255, 0.5)';
+            }
+        };
+
+        const toggleObs = (e) => {
+            if(e) { e.preventDefault(); e.stopPropagation(); }
+            if (isGamePaused) return;
+            initAudio();
+            isObsMode = !isObsMode;
+            
+            if (isObsMode) {
+                if (isSniperMode) toggleScope(); 
+                realisticObsScope.style.display = 'block';
+                crosshair3p.style.display = 'none';
+                obsBtn.style.background = 'rgba(0, 123, 255, 0.6)';
+                
+                fireBtn.style.background = 'rgba(0, 123, 255, 0.9)';
+                fireBtn.style.border = '4px solid #0056b3';
+                fireBtn.innerHTML = `
+                    <svg viewBox="0 0 100 100" style="width: 60px; height: 60px; fill: white;">
+                        <path d="M50 10 C33 10 20 23 20 40 C20 60 50 90 50 90 C50 90 80 60 80 40 C80 23 67 10 50 10 Z M50 55 C42 55 35 48 35 40 C35 32 42 25 50 25 C58 25 65 32 65 40 C65 48 58 55 50 55 Z"/>
+                    </svg>
+                `;
+            } else {
+                realisticObsScope.style.display = 'none';
+                if (!isSniperMode) crosshair3p.style.display = 'block';
+                obsBtn.style.background = 'rgba(255, 255, 255, 0.5)';
+                
+                fireBtn.style.background = 'rgba(220, 53, 69, 0.9)';
+                fireBtn.style.border = '4px solid #ff4d4d';
+                fireBtn.innerHTML = `
+                    <svg class="shell-icon" viewBox="0 0 100 100">
+                        <path d="M50 5 C 65 25, 75 45, 75 60 L 75 85 L 25 85 L 25 60 C 25 45, 35 25, 50 5 Z" />
+                        <rect x="20" y="87" width="60" height="8" rx="2" />
+                    </svg>
+                `;
+            }
+        };
+
+        scopeBtn.addEventListener('touchstart', toggleScope, {passive: false});
+        scopeBtn.addEventListener('mousedown', toggleScope);
+        obsBtn.addEventListener('touchstart', toggleObs, {passive: false});
+        obsBtn.addEventListener('mousedown', toggleObs);
+
+        window.addEventListener('wheel', (e) => {
+            if (isGamePaused) return;
+            if (isObsMode) {
+                currentObsFov += e.deltaY * 0.05;
+                currentObsFov = Math.max(10, Math.min(65, currentObsFov));
+            }
+        });
+
+        let initialPinchDist = 0;
+        let initialFov = 45;
+        container.addEventListener('touchstart', (e) => {
+            if (isGamePaused) return;
+            if (isObsMode && e.touches.length === 2) {
+                initialPinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+                initialFov = currentObsFov;
+            }
+        }, {passive: true});
+
+        container.addEventListener('touchmove', (e) => {
+            if (isGamePaused) return;
+            if (isObsMode && e.touches.length === 2 && initialPinchDist > 0) {
+                const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+                const diff = initialPinchDist - dist;
+                currentObsFov = initialFov + diff * 0.2;
+                currentObsFov = Math.max(10, Math.min(65, currentObsFov));
+            }
+        }, {passive: true});
+
+        container.addEventListener('touchend', (e) => {
+            if (e.touches.length < 2) initialPinchDist = 0;
+        });
+
+        // ==========================================
+        // 6. 開火與標記點點擊邏輯與特效
+        // ==========================================
+        const projectiles = [];
+        const cdCircleFill = document.getElementById('cd-circle-fill');
+        
+        let COOLDOWN_TIME = SPECS.tiger.reload; 
+        const CD_CIRCUMFERENCE = 125.6; 
+        let lastFireTime = 0; 
+        let shakeIntensity = 0; 
+
+        const tryFire = (e) => {
+            if(e) { e.preventDefault(); e.stopPropagation(); }
+            if (isGamePaused) return;
+            initAudio();
+            
+            if (isObsMode) {
+                placeMarker();
+                return;
+            }
+            
+            const now = Date.now();
+            if (now - lastFireTime < COOLDOWN_TIME) return;
+
+            lastFireTime = now;
+            playFireSound(); 
+            
+            if (isSniperMode) {
+                playShellEjectSound();
+            }
+            
+            shakeIntensity = 0.8; 
+            gunRecoilFactor = 1.0; 
+            fireProjectile();
+        };
+
+        fireBtn.addEventListener('touchstart', tryFire, {passive: false});
+        fireBtn.addEventListener('mousedown', tryFire);
+
+        function fireProjectile() {
+            flashLight.intensity = 5;
+            muzzleFlash.material.opacity = 1.0;
+            muzzleFlash.scale.set(1, 1, 1);
+
+            const projGeo = new THREE.CylinderGeometry(0.09, 0.03, 2.2, 8);
+            projGeo.rotateX(Math.PI / 2);
+            const projectile = new THREE.Mesh(projGeo, new THREE.MeshBasicMaterial({ color: 0xfff3c4 }));
+            const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0xff6a10,
+                blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
+            glow.position.z = 0.9; glow.scale.setScalar(1.1);
+            projectile.add(glow);
+
+            const worldPos = new THREE.Vector3();
+            firePoint.getWorldPosition(worldPos);
+            projectile.position.copy(worldPos);
+            
+            const direction = new THREE.Vector3();
+            firePoint.getWorldDirection(direction);
+            
+            projectile.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1), direction);
+            projectile.userData.velocity = direction.multiplyScalar(spec.mv / 193); 
+            projectile.userData.life = 120; 
+            
+            createMuzzleBlast(worldPos, direction.clone().normalize());
+            scene.add(projectile);
+            projectiles.push(projectile);
+        }
+
+        // ==========================================
+        // UI 選單控制邏輯整合
+        // ==========================================
+        const mainMenu = document.getElementById('main-menu');
+        const inGameMenu = document.getElementById('in-game-menu');
+        // ===== IS-2（1943 型）獨立建模：車寬較窄、楔形車首 =====
+        const meshesOf = g => g.children.filter(c => c.isMesh && !c.isInstancedMesh);
+        const tigerParts = [tankGroup, turretGroup, gunElevationGroup].flatMap(meshesOf), tigerWheels = allWheels.slice();
+        const green = new THREE.MeshLambertMaterial({ color: 0x4b5634, side: THREE.DoubleSide });
+        const is2Hull = new THREE.Group(), is2Turret = new THREE.Group(), is2Gun = new THREE.Group(), barrel = new THREE.Group();
+        tankGroup.add(is2Hull); turretGroup.add(is2Turret); gunElevationGroup.add(is2Gun); is2Gun.add(barrel);
+        gunElevationGroup.userData.barrel = barrel;
+        // 車體：圓弧車鼻 → 緩斜板 → 駕駛員立面（1943 型階梯車首）
+        part(is2Hull, sideProfile([[-3,0.5],[2.7,0.5],[3.2,0.8],[3.2,1.1],[2.5,1.3],[-3,1.3]], 2.0), green, 0,0,0);
+        part(is2Hull, cyl(0.3,2.0,24), green, 0,0.95,3.03, 0,0,HP);                              // 圓弧鑄造車鼻
+        part(is2Hull, sideProfile([[-3.3,1.2],[2.55,1.2],[2.55,1.92],[-3.05,1.92]], 2.7), green, 0,0,0);
+        const mud = new THREE.MeshLambertMaterial({ color: 0x4a3a25 });
+        part(is2Hull, box(1.9,0.42,0.04), mud, 0,0.82,3.34);
+        part(is2Hull, box(0.56,0.24,0.18), darkMat, 0,1.6,2.56);                         // 駕駛觀察口
+        part(is2Hull, box(0.62,0.08,0.3), green, 0,1.78,2.65, -0.15);                             // 翻蓋
+        part(is2Hull, cyl(0.15,0.14,20), green, -0.55,1.68,2.61, HP);
+        part(is2Hull, new THREE.SphereGeometry(0.12,16,12), lampMat, -0.55,1.68,2.69);            // 車燈
+        for (const s of [1,-1]) {
+            part(is2Hull, box(0.8,0.05,6.3), green, s*1.39,1.33,-0.05);                          // 擋泥板
+            part(is2Hull, box(0.8,0.05,0.5), green, s*1.39,1.27,3.3, 0.3);
+            part(is2Hull, sideProfile([[2.2,1.34],[3.45,1.34],[3.4,1.52],[2.5,1.66]], 0.05), green, s*1.78,0,0); // 翹起側板
+            for (const z of [-2.55,-1.55]) {                                                     // 後段圓筒油箱
+                part(is2Hull, cyl(0.3,0.92,24), green, s*1.45,1.78,z, HP);
+                for (const d of [-0.3,0.3]) part(is2Hull, cyl(0.32,0.05,24), darkMat, s*1.45,1.78,z+d, HP);
+            }
+            part(is2Hull, ring, mud, s*0.6,0.82,3.38, 0, HP);
+            for (const z of [-1.6,0,1.6]) part(is2Hull, cyl(0.13,0.4,12), green, s*1.22,1.05,z, 0,0,HP);
+        }
+        // 砲塔：高聳鑄造件，下緣外鼓、側面內收
+        {
+            const N = 48, pos = [], idx = [];
+            const levels = [[0,1.02,1.0,-1.5],[0.3,1.36,1.28,-1.95],[0.55,1.3,1.27,-2.0],[1.15,1.0,1.0,-1.75],[1.26,0.86,0.86,-1.6]];
+            const bend = (v, e) => Math.sign(v) * Math.abs(v) ** e;
+            levels.forEach(([y, w, front, rear], L) => {
+                for (let n = 0; n < N; n++) {
+                    const t = n / N * Math.PI * 2, c = Math.cos(t);
+                    pos.push(w * bend(Math.sin(t), 0.75), y + (L === 0 ? Math.max(0, -c) * 0.22 : 0),
+                        c > 0 ? front * bend(c, 0.6) : rear * Math.abs(c) ** 0.6);
+                }
+            });
+            for (let L = 0; L < levels.length - 1; L++) for (let n = 0; n < N; n++) {
+                const a = L*N + n, b = L*N + (n+1) % N;
+                idx.push(a, b, a+N, b, b+N, a+N);
+            }
+            const top = (levels.length - 1) * N, center = pos.length / 3;
+            pos.push(0, 1.3, -0.35);
+            for (let n = 0; n < N; n++) idx.push(center, top + n, top + (n+1) % N);
+            const g = new THREE.BufferGeometry();
+            g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+            g.setIndex(idx); g.computeVertexNormals();
+            part(is2Turret, g, green, 0,0,0);
+        }
+        part(is2Turret, new THREE.CylinderGeometry(0.46,0.54,0.34,32), green, 0.35,1.44,-0.5);   // 大型車長塔
+        part(is2Turret, new THREE.CylinderGeometry(0.36,0.46,0.1,32), green, 0.35,1.66,-0.5);
+        part(is2Turret, cyl(0.09,0.09,12), green, 0.35,1.75,-0.5);
+        for (let k = 0; k < 6; k++) part(is2Turret, box(0.15,0.05,0.04), darkMat,
+            0.35 + Math.sin(k*Math.PI/3)*0.5, 1.45, -0.5 + Math.cos(k*Math.PI/3)*0.5, 0, k*Math.PI/3);
+        part(is2Turret, new THREE.TorusGeometry(0.24,0.06,8,20,Math.PI), green, -0.45,1.28,-0.2);
+        for (const s of [1,-1]) for (const [y,z] of [[0.92,0.55],[0.62,0.75],[1.1,-1.2]])         // 吊鉤與扶手
+            part(is2Turret, new THREE.TorusGeometry(0.09,0.025,6,12,Math.PI), green, s*(y > 1 ? 1.02 : 1.2),y,z, 0, HP);
+        // 方形砲盾、上方遮簷、螺栓套環
+        part(is2Gun, box(1.0,0.92,0.42), green, 0.05,0,0.05);
+        part(is2Gun, box(1.14,0.1,0.56), green, 0.05,0.5,0.1, 0.12);
+        part(is2Gun, cyl(0.33,0.2,24), green, 0,0,0.34, HP);
+        for (let k = 0; k < 8; k++) part(is2Gun, cyl(0.04,0.05,8), darkMat,
+            Math.cos(k*Math.PI/4)*0.27, Math.sin(k*Math.PI/4)*0.27, 0.46, HP);
+        part(is2Gun, cyl(0.25,0.4,24), green, 0,0,0.6, HP);
+        part(barrel, new THREE.CylinderGeometry(0.15,0.21,4.4,24), green, 0,0,2.9, HP);
+        part(barrel, cyl(0.3,0.55,24), green, 0,0,5.3, HP);                                      // 粗大制退器
+        for (const z of [5.06,5.54]) part(barrel, cyl(0.33,0.09,24), green, 0,0,z, HP);
+        for (const x of [0.29,-0.29]) part(barrel, box(0.05,0.3,0.22), darkMat, x,0,5.3);
+        part(barrel, new THREE.CircleGeometry(0.15,24), darkMat, 0,0,5.6);
+        // 單銷寬履帶板
+        const is2Link = merge([ box(0.73,0.06,0.14), box(0.3,0.07,0.05).translate(0.2,0.05,0.03), box(0.3,0.07,0.05).translate(-0.2,0.05,0.03),
+            box(0.05,0.11,0.07).translate(0.1,-0.07,0), box(0.05,0.11,0.07).translate(-0.1,-0.07,0) ]);
+        // 小型鋼製負重輪（6 對）、前惰輪、後主動輪
+        function is2Wheel(side, y, z, type, axle, radius) {
+            const w = new THREE.Group(); w.position.set(side*1.39, y, z); is2Hull.parent.add(w);
+            if (type === "sprocket") {
+                part(w, toothGeo, trackMat, 0,0,0);
+                for (const x of [0.28,-0.28]) part(w, axial(cyl(0.38,0.08,24)), green, x,0,0);
+            } else for (const x of [0.2,-0.2]) {
+                part(w, axial(cyl(radius,0.16,24)), green, x,0,0);
+                for (let k = 0; k < 6; k++) part(w, axial(cyl(0.065,0.18,10)), darkMat, x,
+                    Math.cos((k+0.5)*Math.PI/3)*radius*0.6, Math.sin((k+0.5)*Math.PI/3)*radius*0.6);
+                part(w, new THREE.TorusGeometry(radius-0.04,0.035,8,24).rotateY(HP), trackMat, x*1.45,0,0);
+                for (let k = 0; k < 6; k++) part(w, box(0.05,0.06,radius*1.7).rotateX(k*Math.PI/6), green, x*1.45,0,0);
+            }
+            part(w, axial(cyl(0.11,0.72,12)), green, 0,0,0);
+            w.userData = { type, axle, radius, baseX: side }; allWheels.push(w);
+        }
+        for (const s of [1,-1]) {
+            [2.0,1.2,0.4,-0.4,-1.2,-2.0].forEach((z, n) => is2Wheel(s, 0.43, z, "road", n, 0.36));
+            is2Wheel(s, 0.75, 2.85, "idler", 0, 0.38);
+            is2Wheel(s, 0.8, -2.8, "sprocket", 0, 0.42);
+        }
+        const is2Wheels = allWheels.slice(tigerWheels.length);
+
+        const tankBtn = document.getElementById('tank-btn'), tankList = document.getElementById('tank-list');
+        function selectTank(key) {
+            const is2 = key === 'is2';
+            spec = SPECS[key]; COOLDOWN_TIME = spec.reload;
+            tigerParts.forEach(m => m.visible = !is2); [is2Hull, is2Turret, is2Gun].forEach(m => m.visible = is2);
+            trackX = is2 ? 1.39 : 1.72;
+            trackMeshes.forEach(m => m.geometry = is2 ? is2Link : linkGeo);
+            turretGroup.position.y = is2 ? 1.92 : 1.95;
+            gunElevationGroup.position.y = is2 ? 0.65 : 0.5;
+            exhaustL.position.set(is2 ? 1.3 : 0.7, is2 ? 1.75 : 1.95, is2 ? -3.1 : -3.2);
+            exhaustR.position.set(is2 ? -1.3 : -0.7, is2 ? 1.75 : 1.95, is2 ? -3.1 : -3.2);
+            tigerWheels.forEach(w => w.visible = !is2); is2Wheels.forEach(w => w.visible = is2);
+            allWheels.length = 0; allWheels.push(...(is2 ? is2Wheels : tigerWheels));
+            axleZ = is2 ? [2.0,1.2,0.4,-0.4,-1.2,-2.0] : Array.from({ length: 8 }, (_, i) => 2.0 - i * 0.57);
+            wheelRadius = is2 ? 0.36 : 0.5; wheelY = is2 ? 0.43 : 0.57;
+            sprocket = is2 ? { z: 2.85, y: 0.75, r: 0.38 } : { z: 2.8, y: 0.8, r: 0.42 };   // 前輪
+            idler = is2 ? { z: -2.8, y: 0.8, r: 0.42 } : { z: -2.75, y: 0.72, r: 0.4 };  // 後輪
+            turretGroup.position.z = is2 ? 0.45 : 0.2;
+            cupolaObsPoint.position.set(is2 ? 0.35 : 0.6, is2 ? 1.95 : 1.5, is2 ? -0.5 : -0.55);
+            refreshTracksAnimation();
+            tankBtn.textContent = '選擇坦克：' + spec.name;
+            tankList.style.display = 'none';
+        }
+        tankBtn.addEventListener('click', () => tankList.style.display = tankList.style.display === 'none' ? 'flex' : 'none');
+        tankList.querySelectorAll('button').forEach(b => b.addEventListener('click', () => selectTank(b.dataset.tank)));
+        selectTank('tiger');
+
+        // ===== IS-2 外部 3D 模型 =====
+        const info = document.getElementById('model-info');
+        let model = null, modelParts = [];
+        const S = 10.5 / 388.4, MID = 56.6, RING = [33.7, 69.7], GUN = [-20, 81.5]; // 模型座標量測值
+        const hinge = new THREE.Group(), recoil = new THREE.Group();
+        const wheels = [], arms = [], belts = [];
+
+        function showModel() {
+            const on = spec === SPECS.is2 && !!model;
+            modelParts.forEach(m => m.visible = on);
+            trackMeshes.forEach(m => m.visible = !on);
+            turretGroup.position.x = 0;
+            gunElevationGroup.userData.barrel = on ? recoil : barrel;
+            gunElevationGroup.userData.muzzle = on ? 4.8 : 5.6;
+            if (!on) return;
+            [is2Hull, is2Turret, is2Gun, ...is2Wheels].forEach(m => m.visible = false);
+            turretGroup.position.set(0, RING[1] * S, (MID - RING[0]) * S);
+            gunElevationGroup.position.set(0, (GUN[1] - RING[1]) * S, (RING[0] - GUN[0]) * S);
+            cupolaObsPoint.position.set(-0.4, 1.45, -0.44);
+        }
+        tankBtn.addEventListener('click', showModel);
+        tankList.querySelectorAll('button').forEach(b => b.addEventListener('click', showModel));
+
+        // 把網格拆成三角形清單（頂點含位置、法線、貼圖座標）
+        function triangles(o) {
+            const g = o.geometry, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv;
+            const nm = new THREE.Matrix3().getNormalMatrix(o.matrixWorld), v = new THREE.Vector3(), list = [];
+            const count = g.index ? g.index.count : P.count;
+            for (let k = 0; k < count; k += 3) list.push([0,1,2].map(c => {
+                const n = g.index ? g.index.getX(k + c) : k + c;
+                v.set(P.getX(n), P.getY(n), P.getZ(n)).applyMatrix4(o.matrixWorld);
+                const p = [v.x, v.y, v.z];
+                v.set(N.getX(n), N.getY(n), N.getZ(n)).applyMatrix3(nm).normalize();
+                return [...p, v.x, v.y, v.z, U ? U.getX(n) : 0, U ? U.getY(n) : 0];
+            }));
+            return list;
+        }
+        // 依相連的頂點分成一塊一塊
+        function islands(tris) {
+            const parent = {};
+            const find = k => { while (parent[k] !== k) k = parent[k] = parent[parent[k]]; return k; };
+            const keys = tris.map(t => t.map(p => { const k = p.slice(0, 3).map(n => n.toFixed(2)).join();
+                if (!(k in parent)) parent[k] = k; return k; }));
+            keys.forEach(t => { parent[find(t[1])] = find(t[0]); parent[find(t[2])] = find(t[0]); });
+            const groups = {};
+            tris.forEach((t, n) => (groups[find(keys[n][0])] ||= []).push(t));
+            return Object.values(groups).map(list => {
+                const box = new THREE.Box3(), v = new THREE.Vector3();
+                list.forEach(t => t.forEach(p => box.expandByPoint(v.set(p[0], p[1], p[2]))));
+                return { list, box, c: box.getCenter(new THREE.Vector3()), d: box.getSize(new THREE.Vector3()) };
+            });
+        }
+        function mesh(tris, material, parentGroup, origin = [0,0,0]) {
+            const a = tris.flat(), g = new THREE.BufferGeometry();
+            const attr = (from, n, shift) => new THREE.Float32BufferAttribute(a.flatMap(p => p.slice(from, from + n).map((q, i) => q - (shift ? origin[i] : 0))), n);
+            g.setAttribute('position', attr(0, 3, true));
+            g.setAttribute('normal', attr(3, 3));
+            g.setAttribute('uv', attr(6, 2));
+            const m = new THREE.Mesh(g, material);
+            m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
+            parentGroup.add(m); return m;
+        }
+        // 把大三角形切細，履帶才能彎
+        function subdivide(t, depth) {
+            if (!depth) return [t];
+            const mid = (a, b) => a.map((q, i) => (q + b[i]) / 2);
+            const [a, b, c] = t, ab = mid(a, b), bc = mid(b, c), ca = mid(c, a);
+            return [[a,ab,ca], [ab,b,bc], [ca,bc,c], [ab,bc,ca]].flatMap(x => subdivide(x, depth - 1));
+        }
+
+        function setupModel(root) {
+            root.updateMatrixWorld(true);
+            const rig = new THREE.Group();          // 車體：模型車頭朝 -X，轉成朝 +Z
+            rig.rotation.y = Math.PI / 2; rig.scale.setScalar(S); rig.position.z = MID * S;
+            tankGroup.add(rig); turretGroup.add(hinge); gunElevationGroup.add(recoil);
+            const fixed = new THREE.Group(); gunElevationGroup.add(fixed);
+            const toTank = (tris, material, group, pivot) => {
+                const m = mesh(tris, material, group, [pivot[0], pivot[1], 0]);
+                m.geometry.scale(S, S, S); m.geometry.rotateY(Math.PI / 2);
+            };
+            root.traverse(o => {
+                if (!o.isMesh) return;
+                const mat = o.material;
+                if (mat.map) mat.map.encoding = THREE.LinearEncoding;
+                mat.metalness = Math.min(mat.metalness || 0, 0.2);
+                const kind = (o.name.match(/^IS2_(body|turret|barrel|reargun|tracks)/i) || [])[1];
+                const tris = triangles(o);
+                if (kind === 'turret' || kind === 'reargun') toTank(tris, mat, hinge, RING);
+                else if (kind === 'barrel') islands(tris).forEach(p => toTank(p.list, mat, p.d.x > 100 ? recoil : fixed, GUN));
+                else if (kind === 'tracks') {
+                    for (const side of [1, -1]) {
+                        const m2 = mat.clone();
+                        if (mat.map) { m2.map = mat.map.clone(); m2.map.wrapS = m2.map.wrapT = THREE.RepeatWrapping; m2.map.needsUpdate = true; }
+                        const part = tris.filter(t => t[0][2] * side > 0).flatMap(t => subdivide(t, 3));
+                        const m = mesh(part, m2, rig);
+                        const P = m.geometry.attributes.position;
+                        belts.push({ P, rest: P.array.slice(), side });
+                        if (m2.map) scrollTracks.push({ map: m2.map, x: side });
+                    }
+                } else {
+                    const still = [];
+                    islands(tris).forEach(p => {
+                        const { c, d } = p, side = Math.sign(c.z), low = Math.abs(c.z) > 30 && c.y < 45;
+                        const round = Math.abs(d.x - d.y) < 2;
+                        if (low && Math.abs(d.x - 26.6) < 2) {            // 懸吊臂
+                            const m = mesh(p.list, mat, rig), P = m.geometry.attributes.position;
+                            arms.push({ P, rest: P.array.slice(), side, pivot: p.box.min.x, end: p.box.min.x + 22 });
+                        } else if (low && round && d.x > 10 && d.x < 35) { // 各種輪子
+                            const m = mesh(p.list, mat, rig, [c.x, c.y, c.z]);
+                            m.position.copy(c);
+                            const road = Math.abs(d.x - 22.2) < 1 && c.y < 20;
+                            wheels.push({ m, c, side, road, r: d.x / 2 });
+                        } else still.push(...p.list);
+                    });
+                    mesh(still, mat, rig);
+                }
+            });
+            modelParts = [rig, hinge, recoil, fixed];
+            model = rig;
+            showModel();
+        }
+
+        // 每個影格：負重輪獨立懸吊、車輪轉動、懸吊臂與履帶跟著動
+        const offsets = { '1': [], '-1': [] };
+        tankGroup.userData.tick = (delta, left, right) => {
+            if (!model || spec !== SPECS.is2) return;
+            tankGroup.updateMatrixWorld(true);
+            const p = new THREE.Vector3();
+            for (const side of [1, -1]) {
+                const road = wheels.filter(w => w.road && w.side === side).sort((a, b) => a.c.x - b.c.x);
+                road.forEach((w, n) => {
+                    model.localToWorld(p.copy(w.c));
+                    p.y = getGroundHeight(p.x, p.z) + w.c.y * S;
+                    tankGroup.worldToLocal(p);
+                    const target = THREE.MathUtils.clamp(p.y - w.c.y * S, -0.16, 0.2) / S;
+                    w.dy = (w.dy || 0) + (target - (w.dy || 0)) * 0.3;
+                    w.m.position.y = w.c.y + w.dy;
+                });
+                offsets[side] = [[-63, 0], ...road.map(w => [w.c.x, w.dy]), [168, 0]];
+            }
+            wheels.forEach(w => w.m.rotation.z += (w.side > 0 ? left : right) * delta / (w.r * S));
+            const at = (list, x) => {
+                for (let n = 1; n < list.length; n++) if (x <= list[n][0]) {
+                    const [ax, ay] = list[n-1], [bx, by] = list[n];
+                    return ay + (by - ay) * THREE.MathUtils.clamp((x - ax) / (bx - ax), 0, 1);
+                }
+                return 0;
+            };
+            arms.forEach(a => {
+                const road = offsets[a.side].slice(1, -1); if (!road.length) return;
+                const near = road.reduce((m, q) => Math.abs(q[0] - a.end) < Math.abs(m[0] - a.end) ? q : m);
+                for (let n = 0; n < a.rest.length; n += 3)
+                    a.P.array[n+1] = a.rest[n+1] + near[1] * THREE.MathUtils.clamp((a.rest[n] - a.pivot) / (near[0] - a.pivot), 0, 1);
+                a.P.needsUpdate = true;
+            });
+            belts.forEach(b => {
+                for (let n = 0; n < b.rest.length; n += 3) {
+                    const weight = THREE.MathUtils.clamp((30 - b.rest[n+1]) / 22, 0, 1);
+                    b.P.array[n+1] = b.rest[n+1] + at(offsets[b.side], b.rest[n]) * weight;
+                }
+                b.P.needsUpdate = true;
+            });
+        };
+
+        // 檔名開頭可能是大寫 I 或小寫 l，兩個都試
+        const base = 'https://raw.githubusercontent.com/liangzhenglai940-dot/Tank-game-3D/main/' + encodeURIComponent('坦克') + '/';
+        function loadModel(list) {
+            if (!list.length) return;
+            if (!THREE.GLTFLoader) { info.textContent = 'IS-2 模型：載入器被瀏覽器擋住，改用內建模型'; return; }
+            new THREE.GLTFLoader().load(base + encodeURIComponent(list[0]), g => setupModel(g.scene), undefined, e => {
+                if (list.length > 1) loadModel(list.slice(1));
+                else info.textContent = 'IS-2 模型載入失敗，改用內建模型：' + (e.message || e.type || e);
+            });
+        }
+        loadModel(['Is2坦克建模.glb', 'ls2坦克建模.glb']);
+
+        const startGameBtn = document.getElementById('start-game-btn');
+        const miniMenuTrigger = document.getElementById('mini-menu-trigger');
+        const resumeGameBtn = document.getElementById('resume-game-btn');
+        const backToMenuBtn = document.getElementById('back-to-menu-btn');
+
+        startGameBtn.addEventListener('click', () => {
+            mainMenu.style.display = 'none';
+            isGamePaused = false;
+            initAudio();
+        });
+
+        miniMenuTrigger.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (mainMenu.style.display === 'none') {
+                isGamePaused = true;
+                inGameMenu.style.display = 'flex';
+                if (bgMusic) bgMusic.pause();
+            }
+        });
+
+        resumeGameBtn.addEventListener('click', () => {
+            inGameMenu.style.display = 'none';
+            isGamePaused = false;
+            if (bgMusic) bgMusic.play().catch(()=>{});
+        });
+
+        backToMenuBtn.addEventListener('click', () => {
+            inGameMenu.style.display = 'none';
+            mainMenu.style.display = 'flex';
+            isGamePaused = true;
+            stopEngineSound();
+            
+            tankGroup.position.set(0, 0, 0);
+            tankGroup.rotation.set(0, 0, 0);
+            driveSpeed = turnRate = bodyKick = basePitch = 0;
+            turretGroup.rotation.set(0, 0, 0);
+            gunElevationGroup.rotation.set(0, 0, 0);
+            cameraArm.rotation.set(0, 0, 0);
+            controls.moveX = 0;
+            controls.moveY = 0;
+            document.getElementById('left-knob').style.transform = `translate(-50%, -50%)`;
+        });
+
+        // ==========================================
+        // 7. 遊戲主迴圈 (Game Loop)
+        // ==========================================
+        const clock = new THREE.Clock();
+        const TURRET_ROTATION_SPEED = 0.5; 
+        const GUN_ELEVATION_SPEED = 0.4; 
+
+        const exhaustLWorld = new THREE.Vector3();
+        const exhaustRWorld = new THREE.Vector3();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const delta = clock.getDelta();
+            const now = Date.now();
+
+            if (!isGamePaused) {
+                if (engineOsc && engineFilter) {
+                    const speed = Math.min(1, Math.abs(driveSpeed) / 9 + Math.abs(controls.moveY) * 0.3); // 引擎聲隨車速
+                    const currentFreq = engineOsc.frequency.value;
+                    const targetFreq = 40 + speed * 40;
+                    engineOsc.frequency.value += (targetFreq - currentFreq) * 0.1;
+                    
+                    const currentFilter = engineFilter.frequency.value;
+                    const targetFilter = 100 + speed * 400;
+                    engineFilter.frequency.value += (targetFilter - currentFilter) * 0.1;
+                }
+
+                exhaustL.getWorldPosition(exhaustLWorld);
+                exhaustR.getWorldPosition(exhaustRWorld);
+                if (Math.random() < 0.15 + Math.abs(controls.moveY) * 0.6) {
+                    createSmokeParticle(exhaustLWorld);
+                }
+                if (Math.random() < 0.15 + Math.abs(controls.moveY) * 0.6) {
+                    createSmokeParticle(exhaustRWorld);
+                }
+
+                if (gunRecoilFactor > 0) {
+                    gunRecoilFactor -= delta * 4.5; 
+                    if (gunRecoilFactor < 0) gunRecoilFactor = 0;
+                }
+                
+                let recoilZOffset = 0;
+                if (gunRecoilFactor > 0.8) {
+                    recoilZOffset = ((1.0 - gunRecoilFactor) / 0.2) * 0.65; 
+                } else if (gunRecoilFactor > 0) {
+                    recoilZOffset = (gunRecoilFactor / 0.8) * 0.65; 
+                }
+                
+                gun.position.z = 2.6 - recoilZOffset;
+                gunElevationGroup.userData.barrel.position.z = -recoilZOffset;
+                brake1.position.z = 5.1 - recoilZOffset;
+                brake2.position.z = 5.4 - recoilZOffset;
+                firePoint.position.z = (gunElevationGroup.userData.muzzle || 5.6) - recoilZOffset;
+
+                // ----------------------------------------------------------------
+                // 戰爭雷霆級別：動態地形爬坡越障與懸吊物理判定
+                // ----------------------------------------------------------------
+                // 旋轉與方向驅動（慣性、煞車、坡度影響）
+                const dt = Math.min(delta, 0.05);
+                const axis = v => Math.abs(v) < 0.12 ? 0 : Math.sign(v) * Math.min(1, (Math.abs(v) - 0.12) / 0.83);
+                const throttle = axis(controls.moveY), steer = axis(controls.moveX);
+                const slope = THREE.MathUtils.clamp(1 + basePitch * Math.sign(throttle) * 1.4, 0.5, 1.2); // 上坡慢、下坡快
+                const wanted = throttle * (throttle > 0 ? spec.fwd : spec.rev) * UNIT * slope * (1 - Math.abs(steer) * 0.25);
+                const braking = throttle === 0 || wanted * driveSpeed < 0;
+                const rate = braking ? 9 : spec.accel * (1 - Math.min(Math.abs(driveSpeed) / 20, 0.6)); // 高速時加速變慢
+                const step = THREE.MathUtils.clamp(wanted - driveSpeed, -rate * dt, rate * dt);
+                driveSpeed += step;
+                const wantedTurn = -steer * (0.75 - Math.min(Math.abs(driveSpeed) / 9, 1) * 0.2);
+                turnRate += (wantedTurn - turnRate) * Math.min(1, dt * 5);
+                tankGroup.rotation.y += turnRate * dt;
+                tankGroup.translateZ(driveSpeed * dt);
+                // 加速後仰、煞車點頭
+                if (dt > 0) bodyKick += (THREE.MathUtils.clamp(-step / dt * 0.006, -0.05, 0.05) - bodyKick) * Math.min(1, dt * 6);
+
+                // 1. 車體多點採樣：計算前/後/左/右地形傾斜度，達成擬真車身角度
+                const probeForwardOffset = 2.8;
+                const probeSideOffset = 1.6;
+
+                const dirZ = new THREE.Vector3(0, 0, 1).applyQuaternion(tankGroup.quaternion);
+                const dirX = new THREE.Vector3(1, 0, 0).applyQuaternion(tankGroup.quaternion);
+
+                // 採樣四角世界座標
+                const frontLeftP = tankGroup.position.clone().addScaledVector(dirZ, probeForwardOffset).addScaledVector(dirX, probeSideOffset);
+                const frontRightP = tankGroup.position.clone().addScaledVector(dirZ, probeForwardOffset).addScaledVector(dirX, -probeSideOffset);
+                const rearLeftP = tankGroup.position.clone().addScaledVector(dirZ, -probeForwardOffset).addScaledVector(dirX, probeSideOffset);
+                const rearRightP = tankGroup.position.clone().addScaledVector(dirZ, -probeForwardOffset).addScaledVector(dirX, -probeSideOffset);
+
+                const hFL = getGroundHeight(frontLeftP.x, frontLeftP.z);
+                const hFR = getGroundHeight(frontRightP.x, frontRightP.z);
+                const hBL = getGroundHeight(rearLeftP.x, rearLeftP.z);
+                const hBR = getGroundHeight(rearRightP.x, rearRightP.z);
+
+                // 計算目標高度、俯仰角、側傾角
+                const targetY = Math.max((hFL + hFR + hBL + hBR) / 4, getGroundHeight(tankGroup.position.x, tankGroup.position.z));
+                const targetPitch = -Math.atan2((hFL + hFR) / 2 - (hBL + hBR) / 2, probeForwardOffset * 2);
+                const targetRoll = Math.atan2((hFL + hBL) / 2 - (hFR + hBR) / 2, probeSideOffset * 2);
+
+                // 平滑插值 (Lerp) 賦予車體重力懸吊緩衝質感
+                tankGroup.position.y += (targetY - tankGroup.position.y) * 0.12;
+                basePitch += (targetPitch - basePitch) * 0.12;
+                tankGroup.rotation.x = basePitch + bodyKick;
+                tankGroup.rotation.z += (targetRoll - tankGroup.rotation.z) * 0.12;
+                // 陰影範圍跟著戰車走
+                dirLight.position.set(tankGroup.position.x + 20, 40, tankGroup.position.z + 20);
+                dirLight.target.position.copy(tankGroup.position);
+
+                // 2. 獨立輪組動態懸吊位移計算
+                let leftWheelHeights = [];
+                let rightWheelHeights = [];
+                allWheels.forEach(w => {
+                    if (w.userData.type !== "road") return;
+                    const p = new THREE.Vector3();
+                    w.getWorldPosition(p);
+                    p.y = getGroundHeight(p.x, p.z) + wheelY;
+                    tankGroup.worldToLocal(p);
+                    const target = THREE.MathUtils.clamp(p.y, wheelY - 0.12, wheelY + 0.12);
+                    w.position.y += (target - w.position.y) * 0.25;
+                    (w.userData.baseX > 0 ? leftWheelHeights : rightWheelHeights)[w.userData.axle] = w.position.y;
+                });
+
+                // 3. 計算履帶動畫前進步長與滾動轉速
+                let currentLeftTrackSpeed = 0;
+                let currentRightTrackSpeed = 0;
+
+                currentLeftTrackSpeed = driveSpeed - turnRate * 4;
+                currentRightTrackSpeed = driveSpeed + turnRate * 4;
+
+                leftTrackProgress += currentLeftTrackSpeed * delta;
+                rightTrackProgress += currentRightTrackSpeed * delta;
+
+                // 刷新融合地形起伏的緊密履帶鏈
+                refreshTracksAnimation(leftWheelHeights, rightWheelHeights);
+                if (tankGroup.userData.tick) tankGroup.userData.tick(delta, currentLeftTrackSpeed, currentRightTrackSpeed);
+                scrollTracks.forEach(t => { t.map.offset.x += (t.x > 0 ? currentLeftTrackSpeed : currentRightTrackSpeed) * delta * 0.128; });
+
+                // 輪組依據前進速度自轉
+                allWheels.forEach(w => { 
+                    if (w.userData.baseX > 0) {
+                        w.rotateX(currentLeftTrackSpeed / w.userData.radius * delta); 
+                    } else {
+                        w.rotateX(currentRightTrackSpeed / w.userData.radius * delta); 
+                    }
+                });
+                // ----------------------------------------------------------------
+
+                // 2. 戰爭雷霆砲塔/砲管追隨邏輯
+                if (!isObsMode) {
+                    let yawDiff = cameraArm.rotation.y - turretGroup.rotation.y;
+                    yawDiff = Math.atan2(Math.sin(yawDiff), Math.cos(yawDiff));
+                    const maxYawStep = spec.traverse * Math.PI / 180 * delta;
+                    if (Math.abs(yawDiff) > maxYawStep) {
+                        turretGroup.rotation.y += Math.sign(yawDiff) * maxYawStep;
+                    } else {
+                        turretGroup.rotation.y = cameraArm.rotation.y;
+                    }
+
+                    let pitchDiff = cameraArm.rotation.x - gunElevationGroup.rotation.x;
+                    const maxPitchStep = GUN_ELEVATION_SPEED * delta;
+                    if (Math.abs(pitchDiff) > maxPitchStep) {
+                        gunElevationGroup.rotation.x += Math.sign(pitchDiff) * maxPitchStep;
+                    } else {
+                        gunElevationGroup.rotation.x = cameraArm.rotation.x;
+                    }
+                }
+
+                // 4. 更新火炮 圓形 CD UI
+                if (isObsMode) {
+                    cdCircleFill.style.stroke = '#007bff';
+                    cdCircleFill.style.strokeDashoffset = 0;
+                    fireBtn.style.opacity = '1';
+                    fireBtn.style.pointerEvents = 'auto';
+                } else {
+                    const timePassed = now - lastFireTime;
+                    let cdProgress = timePassed / COOLDOWN_TIME;
+                    
+                    if (cdProgress >= 1) {
+                        cdProgress = 1;
+                        cdCircleFill.style.stroke = '#00ff00'; 
+                        fireBtn.style.opacity = '1';
+                        fireBtn.style.pointerEvents = 'auto';
+                    } else {
+                        cdCircleFill.style.stroke = '#ffaa00'; 
+                        fireBtn.style.opacity = '0.5';
+                        fireBtn.style.pointerEvents = 'none'; 
+                    }
+                    cdCircleFill.style.strokeDashoffset = CD_CIRCUMFERENCE - (cdProgress * CD_CIRCUMFERENCE);
+                }
+
+                // 5. 更新砲彈與大小不一的山丘/地面碰撞偵測
+                for (let i = projectiles.length - 1; i >= 0; i--) {
+                    const p = projectiles[i];
+                    p.position.add(p.userData.velocity);
+                    for (let k = 0; k < 3; k++) // 曳光煙跡
+                        spawnFx(p.position.clone().addScaledVector(p.userData.velocity, -k / 3), vec(0, 0.004, 0), 0xbdbbb5, 0.35, 0.015, 24, 0, false, 0.35);
+                    p.userData.life -= 1;
+                    
+                    // 檢測砲彈是否擊中高度地形
+                    let hitHill = false;
+                    let groundHAtProj = getGroundHeight(p.position.x, p.position.z);
+                    if (p.position.y <= groundHAtProj) {
+                        hitHill = true;
+                    }
+                    
+                    if (p.userData.life <= 0 || hitHill) {
+                        // 確保爆炸特效完美生成在撞擊表面高度
+                        let expPos = p.position.clone();
+                        expPos.y = Math.max(0, groundHAtProj);
+                        createExplosionVisual(expPos);
+                        scene.remove(p);
+                        projectiles.splice(i, 1);
+                    }
+                }
+            }
+
+            for (let i = smokeParticles.length - 1; i >= 0; i--) {
+                const p = smokeParticles[i];
+                if (!isGamePaused) {
+                    p.position.y += p.userData.velY;
+                    p.position.x += p.userData.velX;
+                    p.position.z += p.userData.velZ;
+                    p.scale.addScalar(0.02);
+                    p.userData.life -= 0.02; 
+                }
+                p.material.opacity = p.userData.life * 0.4;
+                p.quaternion.copy(camera.quaternion);
+                p.rotateZ(p.id * 2.4); 
+                
+                if (p.userData.life <= 0) {
+                    scene.remove(p);
+                    smokeParticles.splice(i, 1);
+                }
+            }
+
+            for (let i = explosions.length - 1; i >= 0; i--) {
+                const e = explosions[i], d = e.userData;
+                if (!isGamePaused) {
+                    d.age++;
+                    d.vel.y -= d.gravity;
+                    if (!d.gravity) d.vel.multiplyScalar(0.96);
+                    e.position.add(d.vel);
+                    e.scale.addScalar(d.grow);
+                    e.material.rotation += d.spin;
+                    if (d.cool) e.material.color.lerp(d.cool, 0.06);
+                }
+                e.material.opacity = d.opacity * Math.max(0, 1 - d.age / d.life);
+                if (d.age >= d.life) {
+                    scene.remove(e);
+                    e.material.dispose();
+                    explosions.splice(i, 1);
+                }
+            }
+            blastLight.intensity *= 0.85;
+
+            for (let i = markers.length - 1; i >= 0; i--) {
+                const m = markers[i];
+                const age = now - m.userData.spawnTime;
+                if (age > m.userData.duration) {
+                    scene.remove(m);
+                    markers.splice(i, 1);
+                } else {
+                    m.rotation.y += 0.02; 
+                    m.children[0].position.y = 1.5 + Math.sin(now * 0.005) * 0.15; 
+                }
+            }
+
+            // 3. 更新攝影機 
+            let targetCameraPos, targetLookAt;
+            if (isSniperMode) {
+                const sniperOffset = new THREE.Vector3(0, 0.5, 0.5);
+                targetCameraPos = sniperOffset.clone().applyMatrix4(gunElevationGroup.matrixWorld);
+                
+                const lookOffset = new THREE.Vector3(0, 0, 100);
+                targetLookAt = lookOffset.applyMatrix4(gunElevationGroup.matrixWorld);
+                camera.fov += (15 - camera.fov) * 0.2; 
+            } else if (isObsMode) {
+                const cupolaWorldPos = new THREE.Vector3();
+                cupolaObsPoint.getWorldPosition(cupolaWorldPos);
+                targetCameraPos = cupolaWorldPos;
+                
+                const camQuat = new THREE.Quaternion();
+                cameraArm.getWorldQuaternion(camQuat);
+                const lookDir = new THREE.Vector3(0, 0, 1).applyQuaternion(camQuat);
+                targetLookAt = targetCameraPos.clone().add(lookDir.multiplyScalar(100));
+                
+                camera.fov += (currentObsFov - camera.fov) * 0.2;
+            } else {
+                const normalOffset = new THREE.Vector3(0, 6, -16);
+                targetCameraPos = normalOffset.clone().applyMatrix4(cameraArm.matrixWorld);
+                
+                const lookOffset = new THREE.Vector3(0, 2, 20);
+                targetLookAt = lookOffset.applyMatrix4(cameraArm.matrixWorld);
+                camera.fov += (60 - camera.fov) * 0.2; 
+            }
+
+            camera.position.lerp(targetCameraPos, 0.3);
+            camera.lookAt(targetLookAt);
+            camera.updateProjectionMatrix();
+
+            if (shakeIntensity > 0.01) {
+                camera.position.x += (Math.random() - 0.5) * shakeIntensity;
+                camera.position.y += (Math.random() - 0.5) * shakeIntensity;
+                camera.position.z += (Math.random() - 0.5) * shakeIntensity;
+                shakeIntensity *= 0.85; 
+            } else {
+                shakeIntensity = 0;
+            }
+
+            if (flashLight.intensity > 0) {
+                flashLight.intensity -= 0.5;
+                muzzleFlash.material.opacity -= 0.1;
+                muzzleFlash.scale.multiplyScalar(1.1); 
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // 初始化第一次渲染驅動
+        refreshTracksAnimation();
+        animate();
+    </script>
+</body>
+</html>
+    
+  </body>
+  
+</html>
