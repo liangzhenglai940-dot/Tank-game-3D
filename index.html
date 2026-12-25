@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>盜版戰爭雷霆</title>
+    <title>劣質版戰爭雷霆</title>
     <style>
         body, html {
             margin: 0;
@@ -578,10 +578,28 @@
         const is2Data = fetchSound('Is2炮聲.mp3').catch(() => fetchSound('ls2炮聲.mp3'));
         is2Data.catch(e => console.warn('IS-2 開炮聲載入失敗', e));
 
+        // 命中與擊毀音效（每類隨機挑一個）
+        const SFX_BASE = 'https://raw.githubusercontent.com/liangzhenglai940-dot/Tank-game-3D/main/' + encodeURIComponent('其他音效') + '/';
+        const SFX = { pen: ['擊穿1','擊穿2'], nopen: ['未擊穿1','未擊穿2','未擊穿3','未擊穿4'], kill: ['陣亡1','陣亡2'] };
+        const sfxData = {}, sfxBuf = {};
+        Object.values(SFX).flat().forEach(n => {
+            sfxData[n] = fetch(SFX_BASE + encodeURIComponent(n + '.mp3')).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); });
+            sfxData[n].catch(e => console.warn('音效載入失敗', n, e));
+        });
+        function playSfx(kind) {
+            const ready = SFX[kind].filter(n => sfxBuf[n]);
+            if (!audioCtx || !ready.length) return false;
+            const b = sfxBuf[ready[Math.floor(Math.random() * ready.length)]], src = audioCtx.createBufferSource();
+            src.buffer = b.buffer; src.connect(audioCtx.destination); src.start(0, b.start);
+            return true;
+        }
+
         function initAudio() {
             if (!audioCtx) {
                 audioCtx = new (window.AudioContext || window.webkitAudioContext)();
                 initEngineSound();
+                Object.keys(sfxData).forEach(n => sfxData[n].then(d => audioCtx.decodeAudioData(d,
+                    b => { sfxBuf[n] = { buffer: b, start: soundStart(b) }; }, e => console.warn('音效解碼失敗', n, e))).catch(() => {}));
                 is2Data.then(d => audioCtx.decodeAudioData(d, b => { is2Start = soundStart(b); is2Buffer = b; },
                     e => console.warn('IS-2 開炮聲解碼失敗', e))).catch(() => {});
                 boomData.then(d => audioCtx.decodeAudioData(d, b => { boomBuffer = b; },
@@ -835,7 +853,8 @@
                 if (d < 1) top = Math.max(top, h.h * (1 - d * d) ** 2);
             }
             const bumps = Math.sin(x * 0.13) * Math.cos(z * 0.11) * 0.35 + Math.sin((x + z) * 0.05) * 0.4;
-            return top + bumps * Math.min(1, Math.hypot(x, z) / 30);
+            const open = THREE.MathUtils.clamp(Math.max(Math.abs(x) - 28, -20 - z, z - 112) / 18, 0, 1);
+            return (top + bumps * Math.min(1, Math.hypot(x, z) / 30)) * open;
         }
         const groundGeo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG);
         groundGeo.rotateX(-Math.PI / 2);
@@ -884,7 +903,7 @@
             const list = [];
             while (list.length < count) {
                 const x = (Math.random() - 0.5) * 290, z = (Math.random() - 0.5) * 290;
-                if (roadDist(x, z) > 9 && Math.hypot(x, z) > 25) list.push({ x, z, s: min + Math.random() * range });
+                if (roadDist(x, z) > 9 && Math.hypot(x, z) > 25 && !(Math.abs(x) < 30 && z > -20 && z < 115)) list.push({ x, z, s: min + Math.random() * range });
             }
             return list;
         }
@@ -1656,7 +1675,8 @@
             }
             
             const now = Date.now();
-            if (now - lastFireTime < COOLDOWN_TIME) return;
+            if (now - lastFireTime < COOLDOWN_TIME * battle.reload()) return;
+            if (!battle.canFire()) return;
 
             lastFireTime = now;
             playFireSound(); 
@@ -2017,9 +2037,323 @@
         const resumeGameBtn = document.getElementById('resume-game-btn');
         const backToMenuBtn = document.getElementById('back-to-menu-btn');
 
+        // ===== 戰鬥模式與模塊損傷 =====
+        // 模塊配置：[名稱, 種類, x, y, z, 半寬, 半高, 半長, 在砲塔內]（+x 為車左，+z 為車頭）
+        const layout = id => [
+            ['駕駛','driver', .7,1.45,1.9, .3,.45,.35], ...(id === 'tiger' ? [['機槍手','radio', -.7,1.45,1.9, .3,.45,.35], ['無線電','module', -.9,1.6,2.4, .3,.2,.2]] : []),
+            ['車長','commander', .55,2.55,-.4, .28,.45,.28,1], ['砲手','gunner', .6,2.25,.45, .28,.4,.3,1], ['裝填手','loader', -.6,2.35,0, .3,.5,.3,1],
+            ['砲閂','breech', 0,2.4,.6, .25,.25,.55,1], ['砲管','barrel', 0,2.45,3.2, .2,.2,2,1], ['瞄準鏡','optics', .35,2.6,1.1, .15,.15,.3,1],
+            ['方向機','traverse', .7,2.05,.9, .2,.15,.2,1], ['高低機','elevation', .3,2.05,.9, .2,.15,.2,1],
+            ['左彈藥架','ammo', 1,1.5,.1, .2,.25,.6], ['右彈藥架','ammo', -1,1.5,.1, .2,.25,.6], ['砲塔彈藥','ammo', 0,2.3,-1.4, .7,.3,.3,1],
+            ['引擎','engine', 0,1.3,-2.1, .65,.5,.7], ['左油箱','fuel', 1.05,1.4,-1.7, .3,.35,.6], ['右油箱','fuel', -1.05,1.4,-1.7, .3,.35,.6],
+            ['散熱器','radiator', .9,1.7,-2.7, .35,.25,.3], ['變速箱','transmission', 0,1.0,id === 'tiger' ? 2.6 : -2.9, .55,.35,.4],
+            ['左履帶','track', 1.72,.6,0, .4,.65,3.2], ['右履帶','track', -1.72,.6,0, .4,.65,3.2]
+        ].map(a => ({ name: a[0], kind: a[1], c: vec(a[2], a[3], a[4]), h: vec(a[5], a[6], a[7]), turret: !!a[8], hp: 100, fix: 0 }));
+        const CREW = ['driver', 'radio', 'commander', 'gunner', 'loader'];
+        const GUNS = { tiger: { pen: 165, reload: 8, front: 110, side: 82, rear: 80 }, is2: { pen: 175, reload: 20, front: 125, side: 95, rear: 65 } };
+        const newUnit = id => ({ id, parts: layout(id), dead: false, fire: 0 });
+        const partsOf = (u, kind) => u.parts.filter(p => p.kind === kind);
+        const ok = (u, kind) => partsOf(u, kind).every(p => p.hp > 0 || (CREW.includes(kind) && p.fix <= 0));
+        const alive = u => u.parts.filter(p => CREW.includes(p.kind) && p.hp > 0).length;
+        const mobility = u => !ok(u,'driver') || !ok(u,'engine') || !ok(u,'transmission') || !ok(u,'track') ? 0 : partsOf(u,'radiator')[0].hp > 0 ? 1 : 0.6;
+        const turning = u => !ok(u,'gunner') ? 0 : ok(u,'traverse') ? 1 : 0.2;
+        const canShoot = u => !u.dead && ok(u,'gunner') && ok(u,'breech') && ok(u,'barrel');
+        const loadFactor = u => ok(u,'loader') ? 1 : 1.7;
+
+        // 砲彈擊穿裝甲後沿彈道前進，碰到的模塊與成員受損
+        function damage(u, entry, dir, yaw, power, pen) {
+            const g = GUNS[u.id], nx = Math.abs(entry.x) / 1.75, nz = Math.abs(entry.z) / 3.2;
+            const normal = nz > nx ? vec(0, 0, Math.sign(entry.z)) : vec(Math.sign(entry.x), 0, 0);
+            if (nz <= nx && entry.y > 1.9) normal.applyAxisAngle(vec(0,1,0), yaw);
+            const cos = Math.abs(dir.dot(normal)), thick = nz > nx ? (entry.z > 0 ? g.front : g.rear) : g.side;
+            const onTrack = Math.abs(entry.x) > 1.3 && entry.y < 1.3;
+            const path = [], hits = [];
+            const touch = (p, dmg) => { if (hits.includes(p) || p.hp <= 0) return; p.hp = Math.max(0, p.hp - dmg); hits.push(p);
+                if (p.hp === 0) p.fix = CREW.includes(p.kind) ? 9 : p.kind === 'track' ? 8 : 14; };
+            if (onTrack) u.parts.filter(p => p.kind === 'track' && p.c.x * entry.x > 0).forEach(p => touch(p, 100));
+            if (cos < 0.34) return { type: 'bounce', hits, path, text: '跳彈！' };
+            if (pen * (0.85 + Math.random() * 0.3) < thick / Math.max(cos, 0.5)) return { type: 'block', hits, path, text: hits.length ? '履帶受損' : '未能擊穿' };
+            for (let d = 0; d < 3.4; d += 0.2) {
+                const at = entry.clone().addScaledVector(dir, d), spread = 0.08 + d * 0.07; // 破片向後擴散
+                path.push(at);
+                for (const p of u.parts) {
+                    const q = at.clone();
+                    if (p.turret) { q.z -= 0.2; q.applyAxisAngle(vec(0,1,0), -yaw); q.z += 0.2; }
+                    q.sub(p.c);
+                    if (Math.abs(q.x) < p.h.x + spread && Math.abs(q.y) < p.h.y + spread && Math.abs(q.z) < p.h.z + spread)
+                        touch(p, (55 + Math.random() * 70) * power);
+                }
+            }
+            let text = hits.length ? '擊穿：' + hits.map(p => p.name + (p.hp ? '' : '✖')).slice(0, 4).join('、') : '擊穿，未傷及要害';
+            if (hits.some(p => p.kind === 'fuel') && Math.random() < 0.6) u.fire = 6;
+            if (hits.some(p => p.kind === 'ammo') && Math.random() < 0.3 * power) { u.dead = u.cook = true; return { type: 'ammo', hits, path, text: '彈藥架殉爆！' }; }
+            if (alive(u) <= 1) { u.dead = true; text = '擊毀：成員組喪失戰鬥力'; }
+            return { type: 'pen', hits, path, text };
+        }
+        function repair(u, dt) {
+            for (const p of u.parts) if (p.hp === 0 && p.fix > 0 && (p.fix -= dt) <= 0 && !CREW.includes(p.kind)) p.hp = 55;
+            if (u.fire > 0 && !u.dead) { u.fire -= dt; partsOf(u,'engine')[0].hp = Math.max(0, partsOf(u,'engine')[0].hp - 7 * dt);
+                if (Math.random() < dt * 0.25) { const c = u.parts.filter(p => CREW.includes(p.kind) && p.hp > 0); c[0] && (c[0].hp = 0); if (alive(u) <= 1) u.dead = true; } }
+        }
+        // 俯視透視圖（車頭朝上）
+        function drawXray(canvas, u, yaw, heading, path = [], hits = []) {
+            const c = canvas.getContext('2d'), X = x => 90 - x * 30, Y = z => 110 - z * 30;
+            const view = camera.getWorldDirection(new THREE.Vector3());
+            const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(heading);
+            const turn = Math.atan2(forward.x, forward.z) - Math.atan2(view.x, view.z); // 上方 = 鏡頭前方
+            c.clearRect(0, 0, 180, 240);
+            c.save(); c.translate(90, 120); c.rotate(-turn); c.scale(0.8, 0.8); c.translate(-90, -110);
+            c.strokeStyle = '#d8d2b4'; c.lineWidth = 2; c.strokeRect(X(1.75), Y(3.2), 105, 192);
+            c.beginPath(); c.moveTo(X(.6), Y(3.2)); c.lineTo(X(0), Y(3.7)); c.lineTo(X(-.6), Y(3.2)); c.stroke(); // 車頭箭頭
+            // 砲塔內的東西以砲塔中心旋轉
+            const inTurret = draw => { c.save(); c.translate(X(0), Y(0.2)); c.rotate(-yaw); c.translate(-X(0), -Y(0.2)); draw(); c.restore(); };
+            inTurret(() => { c.beginPath(); c.arc(X(0), Y(0.2), 40, 0, 7); c.stroke(); });
+            for (const p of u.parts) {
+                const draw = () => {
+                    c.fillStyle = p.hp <= 0 ? '#d9301f' : p.hp < 60 ? '#e8a83a' : CREW.includes(p.kind) ? '#8fd0e8' : '#7f9a55';
+                    c.globalAlpha = hits.includes(p) ? 1 : 0.7;
+                    if (CREW.includes(p.kind)) { c.beginPath(); c.arc(X(p.c.x), Y(p.c.z), 7, 0, 7); c.fill(); }
+                    else c.fillRect(X(p.c.x + p.h.x), Y(p.c.z + p.h.z), p.h.x * 60, p.h.z * 60);
+                };
+                p.turret ? inTurret(draw) : draw();
+            }
+            c.globalAlpha = 1;
+            if (path.length) { c.strokeStyle = '#fff2a0'; c.lineWidth = 4; c.beginPath(); c.moveTo(X(path[0].x * 1.6), Y(path[0].z * 1.3));
+                path.forEach(p => c.lineTo(X(p.x), Y(p.z))); c.stroke(); }
+            c.restore();
+        }
+        const el = (tag, css, parent = document.body) => { const e = document.createElement(tag); e.style.cssText = css; parent.appendChild(e); return e; };
+        const hud = el('div', 'position:fixed;left:12px;top:12px;z-index:50;display:none;pointer-events:none;background:rgba(16,18,13,.7);border:1px solid #e0b45c;border-radius:6px;padding:6px;color:#f1e8d2;font:12px sans-serif;width:150px');
+        const mine = el('canvas', 'width:150px;height:200px;display:block', hud), statusBox = el('div', '', hud);
+        mine.width = 180; mine.height = 240;
+        const cam = el('canvas', 'position:fixed;right:12px;top:80px;width:150px;height:200px;z-index:50;display:none;pointer-events:none;background:rgba(16,18,13,.75);border:1px solid #e0b45c;border-radius:6px');
+        cam.width = 180; cam.height = 240; let camTime = 0;
+        const msg = el('div', 'position:fixed;left:0;right:0;top:16%;z-index:50;pointer-events:none;text-align:center;color:#ffe2a0;font:bold 32px sans-serif;text-shadow:0 2px 6px #000');
+        const modeBox = el('div', 'position:fixed;inset:0;z-index:200;display:none;flex-direction:column;gap:16px;align-items:center;justify-content:center;background:rgba(8,10,8,.85)');
+        let mode = null, me = newUnit('tiger'), foes = [], shells = [], props = [], wave = 0, msgTime = 0;
+        const say = (t, sec = 2.5) => { msg.textContent = t; msgTime = sec;
+            msg.style.color = /擊毀|殉爆/.test(t) ? '#ff5a3c' : /擊穿：|擊穿，/.test(t) ? '#ffb43c' : '#ffe2a0';
+            if (msg.animate) msg.animate([{ transform: 'scale(1.8)' }, { transform: 'scale(1)' }], { duration: 220 }); };
+
+        const tigerBelts = trackMeshes.map(m => m.instanceMatrix.array.slice());
+        const burnt = new THREE.MeshLambertMaterial({ color: 0x1d1a17 });
+        function buildTank(id, x, z, heading) {
+            const g = new THREE.Group(), t = new THREE.Group(), gun = new THREE.Group();
+            const copy = (to, list) => list.forEach(o => { const c = o.clone(); c.visible = true; to.add(c); });
+            const of = parent => tigerParts.filter(m => m.parent === parent);
+            if (id === 'tiger') {
+                copy(g, [...of(tankGroup), ...tigerWheels]); copy(t, of(turretGroup)); copy(gun, of(gunElevationGroup));
+                tigerBelts.forEach(a => { const m = new THREE.InstancedMesh(linkGeo, trackMat, numTrackLinks);
+                    m.instanceMatrix.array.set(a); m.instanceMatrix.needsUpdate = true; m.frustumCulled = false; g.add(m); });
+                t.position.set(0, 1.95, 0.2); gun.position.set(0, 0.5, 1.3);
+            } else if (model) {
+                const [rig, turretPart, tube, mantlet] = modelParts;
+                copy(g, [rig]); copy(t, [turretPart]); copy(gun, [tube, mantlet]);
+                t.position.set(0, RING[1] * S, (MID - RING[0]) * S); gun.position.set(0, (GUN[1] - RING[1]) * S, (RING[0] - GUN[0]) * S);
+            } else {
+                copy(g, [is2Hull, ...is2Wheels]); copy(t, [is2Turret]); copy(gun, [is2Gun]);
+                t.position.set(0, 1.92, 0.45); gun.position.set(0, 0.65, 1.3);
+            }
+            t.add(gun); g.add(t); g.position.set(x, getGroundHeight(x, z), z); g.rotation.y = heading; scene.add(g);
+            return { ...newUnit(id), g, t, seat: t.position.clone(), reload: 4 + Math.random() * 4, aim: 0, orbit: Math.random() < 0.5 ? 1 : -1, smoke: 0 };
+        }
+        const paint = (f, dead) => f.g.traverse(o => { if (!o.isMesh) return; o.userData.paint = o.userData.paint || o.material; o.material = dead ? burnt : o.userData.paint; });
+        const randomId = () => Math.random() < 0.5 ? 'tiger' : 'is2';
+        function clearBattle() {
+            foes.forEach(f => scene.remove(f.g)); shells.forEach(p => scene.remove(p)); props.forEach(p => scene.remove(p));
+            projectiles.splice(0).forEach(p => scene.remove(p));
+            foes = []; shells = []; props = []; wave = 0; me = newUnit(spec === SPECS.is2 ? 'is2' : 'tiger'); mode = null; cam.style.display = 'none';
+            hud.style.display = 'none'; msg.textContent = '';
+        }
+        function spawnWave() {
+            wave++;
+            for (let i = 0; i < Math.min(1 + wave, 5); i++) {
+                const a = Math.random() * 6.283, d = 65 + Math.random() * 25;
+                const x = tankGroup.position.x + Math.sin(a) * d, z = tankGroup.position.z + Math.cos(a) * d;
+                foes.push(buildTank(randomId(), THREE.MathUtils.clamp(x, -140, 140), THREE.MathUtils.clamp(z, -140, 140), a + Math.PI));
+            }
+            say('第 ' + wave + ' 波敵軍接近！');
+        }
+        function buildRange() {
+            const wood = new THREE.MeshLambertMaterial({ color: 0xd8cfae });
+            const post = (x, z, w, h) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.25), wood); o.position.set(x, getGroundHeight(x, z) + h / 2, z); scene.add(o); props.push(o); };
+            for (let z = 0; z <= 100; z += 10) for (const x of [-24, 24]) post(x, z, 0.3, 1.4);
+            for (const [z, x] of [[30, -10], [50, 8], [70, -6], [90, 12]]) {
+                post(x + 4, z, 0.2, 3); post(x + 4, z, 1.6, 0.8);
+                foes.push(Object.assign(buildTank(randomId(), x, z, x < 0 ? Math.PI : Math.PI / 2), { target: true }));
+            }
+            foes.push(Object.assign(buildTank(randomId(), 0, 105, Math.PI / 2), { target: true, moving: 1 }));
+            say('訓練場：打靶車。正面容易跳彈，側面和後方較好穿透', 5);
+        }
+        function startMode(m) {
+            clearBattle(); mode = m;
+            tankGroup.position.set(0, 0, 0); tankGroup.rotation.set(0, 0, 0);
+            driveSpeed = turnRate = basePitch = bodyKick = 0;
+            modeBox.style.display = 'none'; mainMenu.style.display = 'none';
+            isGamePaused = false; hud.style.display = 'block';
+            if (m === 'free') spawnWave(); else buildRange();
+        }
+        [['free', '自由戰場（敵方 AI）'], ['range', '訓練場（坦克標靶）'], [null, '返回']].forEach(([m, label]) => {
+            const b = el('button', 'min-width:260px;padding:16px;font-size:20px;border-radius:6px;border:1px solid #e0b45c;background:#1b1e15;color:#f1e8d2', modeBox);
+            b.textContent = label; b.onclick = () => m ? startMode(m) : (modeBox.style.display = 'none');
+        });
+
+        function ping() {
+            if (!audioCtx) return;
+            const o = audioCtx.createOscillator(), v = audioCtx.createGain(), t = audioCtx.currentTime;
+            o.type = 'triangle'; o.frequency.setValueAtTime(2400, t); o.frequency.exponentialRampToValueAtTime(700, t + 0.35);
+            v.gain.setValueAtTime(0.4, t); v.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+            o.connect(v); v.connect(audioCtx.destination); o.start(); o.stop(t + 0.4);
+        }
+        const sparks = (at, away, n, color) => { for (let k = 0; k < n; k++) spawnFx(at.clone(),
+            away.clone().multiplyScalar(Math.random() * 0.4).add(vec(rand(0.5), Math.random() * 0.35, rand(0.5))), color, 0.16 + Math.random() * 0.2, -0.004, 22, 0.02, true); };
+        const flashBox = el('div', 'position:fixed;inset:0;z-index:40;pointer-events:none;opacity:0;transition:opacity .35s');
+        function screenHit(color, strength) {
+            flashBox.style.transition = 'none'; flashBox.style.boxShadow = `inset 0 0 140px 50px ${color}`; flashBox.style.opacity = 1;
+            setTimeout(() => { flashBox.style.transition = 'opacity .5s'; flashBox.style.opacity = 0; }, 90);
+            const view = renderer.domElement;
+            if (view.animate) view.animate([0, 1, -1, .6, -.4, 0].map(k => ({ transform: `translate(${k * strength}px, ${-k * strength * .6}px)` })), { duration: 350 });
+        }
+        // 讓閃光畫在模型前面，不被車體擋住
+        const onTop = () => { explosions[explosions.length - 1].material.depthTest = false; };
+        function hitEffect(type, hitAt, back) {
+            const at = hitAt.clone().addScaledVector(back, 0.9);
+            if (type === 'bounce' || type === 'block') {
+                spawnFx(at.clone(), vec(0,0,0), 0xfff2b0, 4.5, 0.25, 12, 0, true); onTop();
+                sparks(at, back, 90, 0xffe080); sparks(at, back.clone().multiplyScalar(2), 30, 0xffffff);
+                for (let k = 0; k < 10; k++) spawnFx(at.clone(), vec(rand(.12), .06, rand(.12)), 0x9a958a, 1.4, .08, 45, 0, false, .7);
+                if (!playSfx('nopen')) ping();
+            } else {
+                spawnFx(at.clone(), vec(0,0,0), 0xffffff, 6, 0.5, 10, 0, true); onTop();
+                spawnFx(at.clone(), vec(0,0,0), 0xff8a20, 4, 0.3, 22, 0, true); onTop();
+                sparks(at, back, 80, 0xff9a30);
+                for (let k = 0; k < 18; k++) spawnFx(at.clone(), back.clone().multiplyScalar(.1).add(vec(rand(.16), Math.random() * .16, rand(.16))), k < 8 ? 0xff7a1a : 0x2f2c28, 1.6, .1, k < 8 ? 26 : 75, 0, k < 8, .85);
+                for (let k = 0; k < 16; k++) spawnFx(at.clone(), vec(rand(.4), .15 + Math.random() * .3, rand(.4)), 0x26231f, .3, 0, 50, .018);
+                blastLight.position.copy(at); blastLight.intensity = 5;
+                if (!playSfx('pen')) playExplosionSound(at);
+            }
+        }
+        function strike(shell, group, unit, yaw) {
+            const v = shell.userData.velocity;
+            for (let k = 0; k <= 16; k++) {
+                const at = shell.position.clone().addScaledVector(v, k / 16), local = group.worldToLocal(at.clone());
+                if (Math.abs(local.x) < 2.1 && local.y > 0 && local.y < 3.1 && Math.abs(local.z) < 3.4) {
+                    const dir = v.clone().normalize().applyQuaternion(group.quaternion.clone().invert());
+                    const big = shell.userData.gun === 'is2';
+                    const r = damage(unit, local, dir, yaw, big ? 1.3 : 1, GUNS[shell.userData.gun].pen);
+                    hitEffect(r.type, at, v.clone().normalize().negate());
+                    if (unit.dead) playSfx('kill');
+                    if (unit === me) screenHit(r.type === 'pen' || r.type === 'ammo' ? 'rgba(220,30,10,.85)' : 'rgba(255,200,80,.6)', r.type === 'bounce' ? 7 : 16);
+                    else if (r.type === 'pen' || r.type === 'ammo') screenHit('rgba(255,150,40,.35)', 4);
+                    return r;
+                }
+            }
+            return null;
+        }
+        const canSee = (a, b) => { for (let k = 1; k < 16; k++) { const p = a.clone().lerp(b, k / 16); if (getGroundHeight(p.x, p.z) > p.y) return false; } return true; };
+        const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+        const turnTo = (now, want, max) => now + THREE.MathUtils.clamp(wrap(want - now), -max, max);
+
+        function think(f, dt) {
+            const p = f.g.position, to = tankGroup.position.clone().sub(p), dist = Math.hypot(to.x, to.z);
+            const bearing = Math.atan2(to.x, to.z);
+            const see = canSee(p.clone().setY(p.y + 2.3), tankGroup.position.clone().setY(tankGroup.position.y + 2));
+            // 移動：看不到就靠近，中距離繞側翼，受重創就邊退邊打
+            let want = bearing, speed = 6;
+            if (alive(f) <= 2) { want = bearing; speed = -3; }
+            else if (see && dist < 55) { want = bearing + f.orbit * (dist < 28 ? 1.9 : 1.2); speed = 4; }
+            if (Math.abs(p.x) > 140 || Math.abs(p.z) > 140) want = Math.atan2(-p.x, -p.z);
+            if (foes.some(o => o !== f && o.g.position.distanceTo(p) < 8)) want += f.orbit;
+            const go = mobility(f);
+            if (go) f.g.rotation.y = turnTo(f.g.rotation.y, want, 0.6 * dt);
+            p.x += Math.sin(f.g.rotation.y) * speed * go * dt; p.z += Math.cos(f.g.rotation.y) * speed * go * dt;
+            p.y = getGroundHeight(p.x, p.z);
+            // 瞄準：預判玩家移動，瞄得越久越準
+            const lead = vec(0, 0, 1).applyQuaternion(tankGroup.quaternion).multiplyScalar(driveSpeed * dist / 220);
+            const aimAt = tankGroup.position.clone().add(lead).add(vec(0, 1.5, 0));
+            const yaw = Math.atan2(aimAt.x - p.x, aimAt.z - p.z) - f.g.rotation.y;
+            f.t.rotation.y = turnTo(f.t.rotation.y, yaw, 0.45 * turning(f) * dt);
+            const aligned = see && dist < 95 && Math.abs(wrap(yaw - f.t.rotation.y)) < 0.05;
+            f.aim = aligned ? f.aim + dt : 0; f.reload -= dt;
+            if (aligned && f.aim > 1.2 && f.reload <= 0 && canShoot(f)) {
+                const muzzle = f.t.localToWorld(vec(0, 0.45, 5.1));
+                const err = dist * 0.07 / f.aim;
+                const dir = aimAt.add(vec(rand(err), rand(err * 0.4), rand(err))).sub(muzzle).normalize();
+                const shell = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff7040 }));
+                shell.position.copy(muzzle);
+                shell.userData = { velocity: dir.clone().multiplyScalar(3.5), life: 60, gun: f.id };
+                scene.add(shell); shells.push(shell); createMuzzleBlast(muzzle, dir);
+                playExplosionSound(p); f.reload = GUNS[f.id].reload * loadFactor(f) + 1; f.aim = 0.5;
+            }
+        }
+        const flames = (p, big) => { spawnFx(p.clone().add(vec(rand(1), 1.8, -1.8 + rand(1))), vec(rand(.02), .08, rand(.02)), Math.random() < .5 ? 0xff7a1a : 0xffc040, big, .02, 22, 0, true);
+            spawnFx(p.clone().add(vec(rand(.6), 2.6, -1.8)), vec(0, .06, 0), 0x2c2a28, 1.1, .04, 60, 0, false, .55); };
+        function update(delta) {
+            if (!mode) return;
+            const dt = Math.min(delta, 0.05);
+            if ((msgTime -= dt) < 0) msg.textContent = '';
+            if ((camTime -= dt) < 0) cam.style.display = 'none';
+            repair(me, dt);
+            for (let i = projectiles.length - 1; i >= 0; i--) for (const f of foes) {
+                if (f.dead) continue;
+                const shell = projectiles[i];
+                shell.userData.gun = shell.userData.gun || me.id;
+                const r = strike(shell, f.g, f, f.t.rotation.y);
+                if (!r) continue;
+                say(r.text); scene.remove(shell); projectiles.splice(i, 1);
+                drawXray(cam, f, f.t.rotation.y, f.g.quaternion, r.path, r.hits); cam.style.display = 'block'; camTime = 5;
+                break;
+            }
+            for (const f of foes) {
+                f.g.updateMatrixWorld(true);
+                if (!f.dead) repair(f, dt);
+                if (f.dead) {
+                    if (f.deadFor === undefined) {        // 剛被擊毀
+                        f.deadFor = 0; paint(f, true);
+                        if (f.cook) { f.fly = 0.32; createExplosionVisual(f.g.position.clone().add(vec(0, 2, 0))); sparks(f.g.position.clone().add(vec(0, 2.4, 0)), vec(0, 1, 0), 60, 0xffb040); }
+                    }
+                    f.deadFor += dt;
+                    if (f.fly !== undefined) {            // 砲塔被炸飛
+                        f.t.position.y += f.fly; f.fly -= 0.012; f.t.rotation.x += 0.03; f.t.rotation.z += 0.02;
+                        if (f.fly < 0 && f.t.position.y <= 1) { f.t.position.set(2.8, 0.4, f.seat.z); delete f.fly; }
+                    }
+                    if ((f.smoke -= dt) < 0) { f.smoke = 0.1; flames(f.g.position, f.deadFor < 6 ? 1.6 : 0.5); }
+                    if (f.target && f.deadFor > 9) { Object.assign(f, newUnit(f.id), { deadFor: undefined, fly: undefined, cook: false }); f.t.position.copy(f.seat); f.t.rotation.set(0, 0, 0); paint(f, false); }
+                    continue;
+                }
+                if (f.fire > 0 && (f.smoke -= dt) < 0) { f.smoke = 0.08; flames(f.g.position, 1.1); }
+                if (!f.target) think(f, dt);
+                else if (f.moving) {
+                    f.g.position.x += f.moving * 5 * dt * mobility(f);
+                    if (Math.abs(f.g.position.x) > 20) f.moving = -Math.sign(f.g.position.x);
+                }
+            }
+            tankGroup.updateMatrixWorld(true);
+            for (let i = shells.length - 1; i >= 0; i--) {
+                const sh = shells[i];
+                const r = me.dead ? null : strike(sh, tankGroup, me, turretGroup.rotation.y);
+                if (r) say(me.dead ? '你被擊毀了！請按選單返回大廳' : '我方被' + r.text, me.dead ? 999 : 2.5);
+                sh.position.add(sh.userData.velocity);
+                const ground = sh.position.y <= getGroundHeight(sh.position.x, sh.position.z);
+                if (ground && !r) createExplosionVisual(sh.position.clone());
+                if (r || ground || --sh.userData.life <= 0) { scene.remove(sh); shells.splice(i, 1); }
+            }
+            if ((me.fire > 0 || me.dead) && Math.random() < dt * 14) flames(tankGroup.position, 1.1);
+            if (mode === 'free' && !me.dead && foes.every(f => f.dead && f.deadFor > 6)) { foes.forEach(f => scene.remove(f.g)); foes = []; me = newUnit(me.id); spawnWave(); }
+            drawXray(mine, me, turretGroup.rotation.y, tankGroup.quaternion);
+            const broken = me.parts.filter(p => p.hp === 0 && p.fix > 0).map(p => p.name + ' ' + Math.ceil(p.fix) + 's');
+            statusBox.innerHTML = '成員 ' + alive(me) + '/' + partsOf(me,'driver').concat(me.parts.filter(p => CREW.includes(p.kind) && p.kind !== 'driver')).length
+                + (me.fire > 0 ? ' <b style="color:#ff7a40">起火！</b>' : '') + (broken.length ? '<br>搶修／換人：' + broken.join('、') : '')
+                + (mode === 'free' ? '<br>敵軍 ' + foes.filter(f => !f.dead).length : '');
+        }
+        const battle = {
+            update, clear: clearBattle, open: () => modeBox.style.display = 'flex',
+            mobility: () => me.dead ? 0 : mobility(me), turret: () => me.dead ? 0 : turning(me),
+            canFire: () => canShoot(me), reload: () => loadFactor(me)
+        };
+
         startGameBtn.addEventListener('click', () => {
-            mainMenu.style.display = 'none';
-            isGamePaused = false;
+            battle.open();
             initAudio();
         });
 
@@ -2039,6 +2373,7 @@
         });
 
         backToMenuBtn.addEventListener('click', () => {
+            battle.clear();
             inGameMenu.style.display = 'none';
             mainMenu.style.display = 'flex';
             isGamePaused = true;
@@ -2117,7 +2452,7 @@
                 const axis = v => Math.abs(v) < 0.12 ? 0 : Math.sign(v) * Math.min(1, (Math.abs(v) - 0.12) / 0.83);
                 const throttle = axis(controls.moveY), steer = axis(controls.moveX);
                 const slope = THREE.MathUtils.clamp(1 + basePitch * Math.sign(throttle) * 1.4, 0.5, 1.2); // 上坡慢、下坡快
-                const wanted = throttle * (throttle > 0 ? spec.fwd : spec.rev) * UNIT * slope * (1 - Math.abs(steer) * 0.25);
+                const wanted = throttle * (throttle > 0 ? spec.fwd : spec.rev) * UNIT * battle.mobility() * slope * (1 - Math.abs(steer) * 0.25);
                 const braking = throttle === 0 || wanted * driveSpeed < 0;
                 const rate = braking ? 9 : spec.accel * (1 - Math.min(Math.abs(driveSpeed) / 20, 0.6)); // 高速時加速變慢
                 const step = THREE.MathUtils.clamp(wanted - driveSpeed, -rate * dt, rate * dt);
@@ -2204,7 +2539,7 @@
                 if (!isObsMode) {
                     let yawDiff = cameraArm.rotation.y - turretGroup.rotation.y;
                     yawDiff = Math.atan2(Math.sin(yawDiff), Math.cos(yawDiff));
-                    const maxYawStep = spec.traverse * Math.PI / 180 * delta;
+                    const maxYawStep = spec.traverse * Math.PI / 180 * battle.turret() * delta;
                     if (Math.abs(yawDiff) > maxYawStep) {
                         turretGroup.rotation.y += Math.sign(yawDiff) * maxYawStep;
                     } else {
@@ -2244,6 +2579,7 @@
                 }
 
                 // 5. 更新砲彈與大小不一的山丘/地面碰撞偵測
+                battle.update(delta);
                 for (let i = projectiles.length - 1; i >= 0; i--) {
                     const p = projectiles[i];
                     p.position.add(p.userData.velocity);
